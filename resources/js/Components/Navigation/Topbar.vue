@@ -10,7 +10,8 @@ const props = defineProps({
     description: {
         type: String,
         default: ""
-    }
+    },
+    dev: {type:Object, default: {current_branch: ""}}
 })
 
 const search = ref("");
@@ -32,10 +33,11 @@ const hasNotif = true;
             
             <Link href="notifications">
                 <i v-if="!hasNotif" style="font-size: 1.2rem" class="pi pi-bell"></i>
-<!--                <OverlayBadge v-if="hasNotif" severity="contrast">-->
-<!--                    <i class="pi pi-bell" style="font-size: 1.2rem"></i>-->
-<!--                </OverlayBadge>-->
+<!--                <OverlayBadge v-if="hasNotif" severity="contrast">
+                    <i class="pi pi-bell" style="font-size: 1.2rem"></i>
+                </OverlayBadge>-->
             </Link>
+            <p>Current branch : <br> {{dev.current_branch}}</p>
         </div>
     </nav>
 </template>

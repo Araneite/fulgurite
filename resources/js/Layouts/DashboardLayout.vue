@@ -108,6 +108,7 @@ const keyboardShortcutsOpen = ref(false);
                 <Topbar 
                     :title="page.props.page?.title ?? 'Dashboard'"
                     :description="page.props.page?.description ?? ''"
+                    :dev="page.props.dev"
                 />
                 <div class="page min-h-0 flex-1 overflow-x-hidden p-5 max-h-[calc(100vh-77px)]">
                     <slot />

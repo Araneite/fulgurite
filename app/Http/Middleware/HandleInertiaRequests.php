@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Helpers\Utils;
 use App\Http\Resources\Dashboard\AuthUserResource;
 use App\Services\Dashboard\DashboardPageRegistry;
 use Illuminate\Http\Request;
@@ -70,6 +71,9 @@ class HandleInertiaRequests extends Middleware
                 "layout"=> trans("dashboard/layouts/sidebar")
             ],
             "locale"=> app()->getLocale() ?? config("app.locale"),
+            "dev"=> [
+                "current_branch"=> Utils::getCurrentGitBranch()
+            ]
         ];
     }
 }
