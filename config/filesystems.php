@@ -37,6 +37,12 @@ return [
             'throw' => false,
             'report' => false,
         ],
+        
+        'git' => [
+            'driver' => 'local',
+            'root'=> base_path('.git'),
+            'throw'=> true
+        ],
 
         'public' => [
             'driver' => 'local',
