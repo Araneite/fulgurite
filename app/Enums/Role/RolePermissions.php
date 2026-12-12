@@ -5,9 +5,12 @@ namespace App\Enums\Role;
 enum RolePermissions: string
 {
     // Roles permissions - Each permission is related to roles scope
-    case view = 'roles:view'; // view one or many roles
+    case view = 'roles:view'; // view one role
+    case list = 'roles:list'; // View many roles
     case create = 'roles:create'; // Create a new role on project related to project and hierarchy
     case update = 'roles:update'; // Update data of an existing role, related to project (only work on role under current user higher role)
+    case lock = 'roles:lock'; // Lock the role related to project and hierarchy
+    case unlock = 'roles:unlock'; // Unlock the role related to project and hierarchy
     case grant = 'roles:grant'; // Add role to a user, related to project (only work if the role is under current user higher role)
     case revoke = 'roles:revoke'; // Remove role to a user, related to project (only work if the role is under current user higher role)  
     case manage = 'roles:manage'; // Manage permissions of a role, related to project and hierarchy
@@ -47,4 +50,3 @@ enum RolePermissions: string
         );
     }
 }
-
