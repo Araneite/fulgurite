@@ -2,11 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\Invitation\InvitationPermissions;
+use App\Enums\Role\RoleScopes;
+use App\Services\Authorization\PermissionChecker;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 #[Fillable([
     'email', 'username', 'payload',
@@ -16,7 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 ])]
 class Invitation extends Model
 {
-    use softDeletes;
+    use softDeletes, HasFactory;
     
     protected $table = 'fg_user_invitations';
     
@@ -39,6 +45,7 @@ class Invitation extends Model
         ];
     }
     
+    // === Shortcut functions ===
     public function inviter(): BelongsTo {
         return $this->belongsTo(User::class, 'invited_by');
     }
@@ -56,5 +63,64 @@ class Invitation extends Model
             'revoked_at'=> now(),
             'status'=> 'revoked',
         ]);
+    }
+
+    /**
+     * Add the filter to scoped permission
+     * An user with scoped permission can only view related invitations
+     * 
+     * @param Builder $query - Eloquent query builder pass automaticaly in arrow functions
+     * @param User $user - Authenticated user who send the request
+     * @return void
+     */
+    #[Scope]
+    protected function listableBy(Builder $query, User $user): void
+    {
+        $permissions = app(PermissionChecker::class);
+        $permission = InvitationPermissions::list->value;
+
+        if ($permissions->hasSystemPermission($user, $permission)) {
+            return;
+        }
+
+        $projectIds = $permissions->authorizedProjectIds($user, $permission);
+
+        $roleIds = Role::query()
+            ->where('scope', RoleScopes::Project->value)
+            ->whereIn('project_id', $projectIds)
+            ->pluck('id');
+
+        if ($roleIds->isEmpty()) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where(function (Builder $query) use ($roleIds): void {
+            foreach ($roleIds as $roleId) {
+                $query->orWhereJsonContains('payload->roles', (int) $roleId)
+                    ->orWhereJsonContains('payload->roles', (string) $roleId);
+            }
+        });
+    }
+    
+    public function hasProject(): bool {
+        return $this->payload['roles'] !== [];
+    }
+
+    /**
+     * Get projects associated to projects by roles
+     * 
+     * @return Collection
+     */
+    public function resolveProjects(): Collection {
+        $roleIds = $this->payload['roles'];
+        
+        return Role::query()
+            ->whereIn('id', $roleIds)
+            ->get()
+            ->map(function (Role $role) {
+                return $role->project;
+            });
     }
 }
