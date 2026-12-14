@@ -13,7 +13,7 @@ enum InvitationPermissions: string
     case revoke = 'invites:revoke'; // Revoke an invitation
     case delete = 'invites:delete'; // Delete an invitations
     case restore = 'invites:restore'; // Restore a deleted invitation from soft delete
-    case forceDelete = 'invites:forceDelete'; // Delete permanently an invitation
+    case forceDelete = 'invites:force-delete'; // Delete permanently an invitation
     
     public function labelKey(): string {
         return match ($this) {
@@ -24,7 +24,7 @@ enum InvitationPermissions: string
             self::revoke => 'invitations/permissions.revoke',
             self::delete => 'invitations/permissions.delete',
             self::restore => 'invitations/permissions.restore',
-            self::forceDelete => 'invitations/permissions.forceDelete',
+            self::forceDelete => 'invitations/permissions.force-delete',
         };
     }
     

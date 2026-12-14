@@ -8,18 +8,18 @@ enum ActionLogPermissions: string
     case list = 'actionLogs:list'; // View many action logs
     case view = 'actionLogs:view'; // View one specific action log
     case archive = 'actionLogs:archive'; // Archive an action log
-    case bulkArchive = 'actionLogs:bulkArchive'; // Archive many action logs
+    case bulkArchive = 'actionLogs:bulk-archive'; // Archive many action logs
     case delete = 'actionLogs:delete'; // Delete action log permanently
-    case bulkDelete = 'actionLogs:bulkDelete'; // Delete many action logs permanently
+    case bulkDelete = 'actionLogs:bulk-delete'; // Delete many action logs permanently
     
     public function labelKey(): string {
         return match($this) {
             self::list => 'actionLogs/permissions.list',
             self::view => 'actionLogs/permissions.view',
             self::archive => 'actionLogs/permissions.archive',
-            self::bulkArchive => 'actionLogs/permissions.bulkArchive',
+            self::bulkArchive => 'actionLogs/permissions.bulk-archive',
             self::delete => 'actionLogs/permissions.delete',
-            self::bulkDelete => 'actionLogs/permissions.bulkDelete',
+            self::bulkDelete => 'actionLogs/permissions.bulk-delete',
         };
     }
     
