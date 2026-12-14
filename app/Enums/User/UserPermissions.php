@@ -5,7 +5,8 @@ namespace App\Enums\User;
 enum UserPermissions: string
 {
     // Users permissions - Each permission is related to roles scope
-    case view = 'users:view'; // View one or many users 
+    case view = 'users:view'; // View one user
+    case list = 'users:list'; // View many users
     case viewSensitive = 'users:view-sensitive'; // View sensitive data of one or many users
     case create = 'users:create'; // Create a new user
     case update = 'users:update'; // Update a user

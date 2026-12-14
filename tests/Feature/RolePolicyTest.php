@@ -29,7 +29,7 @@ class RolePolicyTest extends TestCase
         
         $this->attachSystemRole(
             user: $actor,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -43,7 +43,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $project,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -57,7 +57,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $project,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -73,7 +73,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $projectA,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -337,6 +337,144 @@ class RolePolicyTest extends TestCase
                 $targetRole,
             ),
         );
+    }
+    
+    #[DataProvider('lockAbilities')]
+    public function test_system_role_can_lock_and_unlock_lower_role(
+        string $ability,
+        string $permission,
+    ): void {
+        $actor = User::factory()->create();
+        $targetRole = $this->createSystemRole(level: 30);
+        
+        $this->attachSystemRole(
+            user: $actor,
+            permissions: [$permission],
+            level: 10,
+        );
+        $this->assertTrue($this->policy->{$ability}($actor, $targetRole), 'A system role cannot lock and unlock a lower role globally');
+    }
+    
+    #[DataProvider('lockAbilities')]
+    public function test_system_role_cannot_lock_and_unlock_higher_or_same_level_role(string $ability, string $permission): void {
+        $actor = User::factory()->create();
+        $targetRole = $this->createSystemRole(level: 30);
+        
+        $this->attachSystemRole(
+            user: $actor,
+            permissions: [$permission],
+            level: 50,
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRole), 'A system role can lock and unlock a higher role globally');
+        
+        $this->attachSystemRole(
+            user: $actor,
+            permissions: [$permission],
+            level: 30,
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRole), 'A system role can lock and unlock a same level role globally');
+    }
+    
+    #[DataProvider('lockAbilities')]
+    public function test_project_role_can_lock_and_unlock_lower_role_in_same_project(string $ability, string $permission): void {
+        $actor = User::factory()->create();
+        $project = $this->createProject();
+        $targetRole = $this->createProjectRole(
+            project: $project,
+            level: 30,
+        );
+        
+        $this->attachProjectRole(
+            user: $actor,
+            project: $project,
+            permissions: [$permission],
+            level: 10,
+        );
+        
+        $this->assertTrue($this->policy->{$ability}($actor, $targetRole), 'A project role cannot lock and unlock a lower role in the same project');
+    }
+    
+    
+    #[DataProvider('lockAbilities')]
+    public function test_project_role_cannot_lock_and_unlock_higher_or_same_level_role_in_same_project(string $ability, string $permission): void {
+        $actor = User::factory()->create();
+        $project = $this->createProject();
+        $targetRole = $this->createProjectRole(
+            project: $project,
+            level: 30,
+        );
+        
+        $this->attachProjectRole(
+            user: $actor,
+            project: $project,
+            permissions: [$permission],
+            level:  50
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRole), 'A project role can lock and unlock a same/higher level role in same project');
+    }
+    
+    #[DataProvider('lockAbilities')]
+    public function test_project_role_cannot_lock_and_unlock_any_role_in_another_project(string $ability, string $permission): void {
+        $actor = User::factory()->create();
+        $projectA = $this->createProject();
+        $projectB = $this->createProject();
+        $projectC = $this->createProject();
+        
+        $targetRoleA = $this->createProjectRole(
+            project: $projectA,
+            level: 30,
+        );
+        
+        $this->attachProjectRole(
+            user: $actor,
+            project: $projectB,
+            permissions: [$permission],
+            level: 10,
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A project role can lock and unlock a lower role in another project');
+        
+        $this->attachProjectRole(
+            user: $actor,
+            project: $projectA,
+            permissions: [$permission],
+            level: 30,
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A project role can lock and unlock a same level role in another project');
+        
+        $this->attachProjectRole(
+            user: $actor,
+            project: $projectC,
+            permissions: [$permission],
+            level: 50,
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A role in another project does not change the hierarchy of the target project');
+    }
+    
+    #[DataProvider('lockAbilities')]
+    public function test_system_role_cannot_lock_and_unlock_one_of_user_role(string $ability, string $permission): void {
+        $actor = User::factory()->create();
+        $project = $this->createProject();
+        $roleA = $this->attachSystemRole(
+            user: $actor,
+            permissions: [$permission],
+            level: 50,
+        );
+        
+        $roleB = $this->attachProjectRole(  
+            user: $actor,
+            project: $project,
+            permissions: [$permission],
+            level: 10,
+        );
+        
+        $this->assertFalse($this->policy->{$ability}($actor, $roleA), 'A system role can lock and unlock one of user role globally');
+        $this->assertFalse($this->policy->{$ability}($actor, $roleB), 'A system role can lock and unlock one of user role globally');
     }
 
     #[DataProvider('managedAbilities')]
@@ -1116,7 +1254,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $project,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10,
         );
 
@@ -1173,6 +1311,19 @@ class RolePolicyTest extends TestCase
                 'forceDelete',
                 'roles:force-delete',
             ],
+        ];
+    }
+    
+    public static function lockAbilities(): array {
+        return [
+            'lock'=> [
+                'lock',
+                'roles:lock',
+            ], 
+            'unlock' => [
+                'unlock',
+                'roles:unlock',
+            ]
         ];
     }
 

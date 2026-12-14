@@ -19,7 +19,7 @@ class UserPolicy
     public function viewAny(User $user): bool {
         return $this->permissions->allows(
             user: $user,
-            permission: UserPermissions::view->value
+            permission: UserPermissions::list->value
         );
     }
 

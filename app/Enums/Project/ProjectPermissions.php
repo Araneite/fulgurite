@@ -4,7 +4,8 @@ namespace App\Enums\Project;
 
 enum ProjectPermissions: string
 {
-    case view = 'projects:view'; // List/View projet data - When on global role, list and view each projects otherwise view only scoped project
+    case view = 'projects:view'; // View project data - When on global role, view each projects otherwise view only scoped project
+    case list = 'projects:list'; // View many projects data - When on global role, list every projects on the instance otherwise list only scoped project
     case create = 'projects:create'; // Create a new project - Only on global scope
     case update = 'projects:update'; // Update a project - When global role, update all projects otherwise only scoped project
     case manage = 'projects:manage'; // Manage a project - When global role, manage all projects otherwise only scoped project

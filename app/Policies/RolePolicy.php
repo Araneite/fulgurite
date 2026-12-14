@@ -19,7 +19,7 @@ class RolePolicy
     public function viewAny(User $user, ?Project $project = null): bool {
         return $this->permissions->allows(
             user: $user,
-            permission: RolePermissions::view->value,
+            permission: RolePermissions::list->value,
             project: $project
         );
     }
@@ -50,6 +50,26 @@ class RolePolicy
             permission: RolePermissions::update->value,
         );
     } 
+    
+    public function lock(User $user, Role $target): bool {
+        if ($user->roles->contains($target)) return false;
+        
+        return $this->allowsActionOnRole(
+            user: $user,
+            target: $target,
+            permission: RolePermissions::lock->value
+        );
+    }
+    
+    public function unlock(User $user, Role $target): bool {
+        if ($user->roles->contains($target)) return false;
+        
+        return $this->allowsActionOnRole(
+            user: $user,
+            target: $target,
+            permission: RolePermissions::unlock->value
+        );
+    }
     
     public function manage(User $user, Role $target): bool {
         if ($target->locked) return false;

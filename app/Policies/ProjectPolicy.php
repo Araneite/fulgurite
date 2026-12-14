@@ -14,10 +14,10 @@ class ProjectPolicy
     ) {}
     
     public function viewAny(User $user): bool {
-        return $this->allowsSystemAction(
-            user: $user,
-            permission: ProjectPermissions::view->value,
-        );
+        $permission = ProjectPermissions::list->value;
+        
+        return $this->permissions->hasSystemPermission($user, $permission)
+            || $this->permissions->authorizedProjectIds($user, $permission) !== [];
     }
     
     public function view(User $user, Project $project): bool {
