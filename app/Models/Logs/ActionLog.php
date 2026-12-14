@@ -7,6 +7,7 @@ use App\Models\AuditIdentityLink;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Authorization\PermissionChecker;
+use App\Traits\HasApiPagination;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class ActionLog extends Model
 {
-    use hasFactory;
+    use HasApiPagination, HasFactory;
     
     protected $table = 'fg_action_logs';
     
@@ -56,7 +57,7 @@ class ActionLog extends Model
     }
     
     public function projects(): BelongsToMany {
-        return $this->belongsToMany(Project::class, 'fg_project_action_logs', 'action_log_id', 'project_id');
+        return $this->belongsToMany(Project::class, 'fg_action_log_projects', 'action_log_id', 'project_id');
     }
     
     public function projectsAtAction(): HasMany {

@@ -3,12 +3,12 @@
 namespace App\Models\Billing;
 
 use App\Models\Contact;
+use App\Models\Project;
+use App\Models\User;
 use App\Traits\HasApiPagination;
 use App\Traits\HasPermissions;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -59,5 +59,17 @@ class Customer extends Model
         $this->update($data);
         
         return parent::delete();
+    }
+
+    public function projects(): HasMany {
+        return $this->hasMany(Project::class, 'customer_id');
+    }
+
+    public function users(): HasMany {
+        return $this->hasMany(User::class, 'customer_id');
+    }
+
+    public function hasProjects(): bool {
+        return $this->projects->count() > 0;
     }
 }
