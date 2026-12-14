@@ -28,7 +28,7 @@ class ActionLogPolicy
         
         $allowedProjectIds = $this->permissions->authorizedProjectIds($user, $permission);
         
-        if ($allowedProjectIds === []) return false;
+        if ($log === null || $allowedProjectIds === []) return false;
         
         $logProjectIds = $log->projectsAtAction()
             ->distinct()
@@ -52,7 +52,7 @@ class ActionLogPolicy
     }
     
     public function bulkDelete(User $user): bool {
-        $this->allowsSystemAction($user, ActionLogPermissions::bulkDelete->value);
+        return $this->allowsSystemAction($user, ActionLogPermissions::bulkDelete->value);
     }
     
     private function allowsSystemAction(User $user, string $permission): bool {
