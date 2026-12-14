@@ -31,7 +31,7 @@ class ProjectPolicyTest extends TestCase
 
         $this->attachSystemRole(
             user: $actor,
-            permissions: ['projects:view'],
+            permissions: ['projects:list'],
         );
 
         $this->assertTrue(

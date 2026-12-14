@@ -55,8 +55,6 @@ class CustomerPolicy
         return $this->allowsMutation($user, $customer, CustomerPermissions::restore->value);
     }
     
-    public function forceDelete(User $user): bool {
-        return $user->hasPermission('customers:forceDelete');
     public function forceDelete(User $user, Customer $customer): bool {
         return $this->allowsMutation($user, $customer, CustomerPermissions::forceDelete->value);
     }

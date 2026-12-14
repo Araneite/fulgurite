@@ -26,7 +26,7 @@ class UserPolicyTest extends TestCase
     public function test_system_role_can_view_any_user(): void {
         $actor = User::factory()->create();
         
-        $this->attachSystemRole($actor, ['users:view'], 10);
+        $this->attachSystemRole($actor, ['users:list'], 10);
         
         $this->assertTrue($this->policy->viewAny($actor));
     }
@@ -35,7 +35,7 @@ class UserPolicyTest extends TestCase
         $actor = User::factory()->create();
         $project = $this->createProject();
         
-        $this->attachProjectRole($actor, $project, ['users:view'], 10);
+        $this->attachProjectRole($actor, $project, ['users:list'], 10);
         
         $this->assertFalse($this->policy->viewAny($actor));
     }

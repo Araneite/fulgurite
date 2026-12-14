@@ -29,7 +29,7 @@ class RolePolicyTest extends TestCase
         
         $this->attachSystemRole(
             user: $actor,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -43,7 +43,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $project,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -57,7 +57,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $project,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -73,7 +73,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $projectA,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10
         );
         
@@ -453,7 +453,7 @@ class RolePolicyTest extends TestCase
             level: 50,
         );
         
-        $this->assertTrue($this->policy->{$ability}($actor, $targetRoleA), 'The user can lock and unlock a higher role in another project');
+        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A role in another project does not change the hierarchy of the target project');
     }
     
     #[DataProvider('lockAbilities')]
@@ -1254,7 +1254,7 @@ class RolePolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $project,
-            permissions: ['roles:view'],
+            permissions: ['roles:list'],
             level: 10,
         );
 

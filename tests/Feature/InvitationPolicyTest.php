@@ -530,7 +530,7 @@ class InvitationPolicyTest extends TestCase
         
         $this->attachSystemRole(
             user: $actor,
-            permissions: ['invites:forceDelete'],
+            permissions: ['invites:force-delete'],
             level:  10
         );
         
@@ -555,7 +555,7 @@ class InvitationPolicyTest extends TestCase
         $this->attachProjectRole(
             user: $actor,
             project: $projectB,
-            permissions: ['invites:forceDelete'],
+            permissions: ['invites:force-delete'],
             level:  10
         );
         
