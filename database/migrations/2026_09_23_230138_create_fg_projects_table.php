@@ -27,7 +27,7 @@ return new class extends Migration
             $table->unsignedBigInteger('deleted_by')->nullable()->default(null);
             
             $table->foreign('customer_id')->references('id')->on('fg_customers')->cascadeOnDelete();
-            $table->foreign('created_by')->references('id')->on('fg_users')->nullOnDelete();
+            $table->foreign('created_by')->references('id')->on('fg_users')->cascadeOnDelete();
             $table->foreign('updated_by')->references('id')->on('fg_users')->nullOnDelete();
             $table->foreign('deleted_by')->references('id')->on('fg_users')->nullOnDelete();
             

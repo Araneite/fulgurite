@@ -6,25 +6,19 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::table('fg_action_logs', function (Blueprint $table) {
-            $table->boolean('archived')->default(false)->after('method');
-            $table->index('archived');
-        });
+        if (! Schema::hasColumn('fg_action_logs', 'archived')) {
+            Schema::table('fg_action_logs', fn (Blueprint $table) => $table->boolean('archived')->default(false)->after('method'));
+        }
+
+        if (! Schema::hasIndex('fg_action_logs', ['archived'])) {
+            Schema::table('fg_action_logs', fn (Blueprint $table) => $table->index('archived'));
+        }
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::table('fg_action_logs', function (Blueprint $table) {
-            $table->dropIndex(['archived']);
-            $table->dropColumn('archived');
-        });
+        throw new LogicException('The archived column may predate this migration.');
     }
 };

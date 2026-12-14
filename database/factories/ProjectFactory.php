@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\Project;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class ProjectFactory extends Factory
@@ -19,10 +20,7 @@ class ProjectFactory extends Factory
             'customer_id'=> null,
             "created_at" => $this->faker->dateTime(),
             "updated_at" => $this->faker->dateTime(),
-            'deleted_at' => $this->faker->dateTime(),
-            'created_by' => 1,
-            'updated_by' => 1,
-            'deleted_by' => 1,
+            'created_by' => User::factory(),
         ];
     }
 }

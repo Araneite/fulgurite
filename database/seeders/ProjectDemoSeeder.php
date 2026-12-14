@@ -2,82 +2,50 @@
 
 namespace Database\Seeders;
 
+use App\Models\Project;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Str;
 
 class ProjectDemoSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = CarbonImmutable::create(2026, 4, 27, 10, 30, 0, config('app.timezone'));
-
-        $this->resetTables();
-
-        $core = $this->seedCoreData($now);
-        $assets = $this->seedInfrastructureData($core, $now);
-        $jobs = $this->seedOperationalData($core, $assets, $now);
-
-        $this->seedTemplateData($core, $now);
-        $this->seedNotificationData($core, $assets, $now);
-        $this->seedMonitoringData($core, $assets, $jobs, $now);
-    }
-
-    private function resetTables(): void
-    {
-        $tables = [
-            'fg_notifications_inbox',
-            'fg_notification_deliveries',
-            'fg_notification_events',
-            'fg_theme_requests',
-            'fg_ssh_host_trusts',
-            'fg_template_usages',
-            'fg_template_payloads',
-            'fg_template_sets',
-            'fg_copy_jobs',
-            'fg_restore_logs',
-            'fg_storage_measurements',
-            'fg_repo_runtime_status',
-            'fg_repo_metrics_hostory',
-            'fg_job_runs',
-            'fg_job_schedules',
-            'fg_jobs',
-            'fg_hookables',
-            'fg_hook_scripts',
-            'fg_backup_jobs',
-            'fg_hosts',
-            'fg_ssh_keys',
-            'fg_secret_broker_events',
-            'fg_secret_broker_status',
-            'fg_secret_refs',
-            'fg_storage_targets',
-            'fg_alert_logs',
-            'fg_repos',
-            'fg_retention_policies',
-            'fg_activity_logs',
-            'fg_active_sessions',
-            'fg_user_invitations',
-            'fg_user_settings',
-            'fg_contacts',
-            'fg_user_roles',
-            'fg_roles',
-            'fg_app_settings',
-            'fg_login_attempts',
-            'fg_password_reset_tokens',
-            'fg_sessions',
-            'fg_users',
-        ];
-
-        Schema::disableForeignKeyConstraints();
-
-        foreach ($tables as $table) {
-            DB::table($table)->delete();
+        if (! app()->environment(['local', 'testing'])) {
+            return;
         }
 
-        Schema::enableForeignKeyConstraints();
+        DB::transaction(function () {
+            $this->call(CustomerSeeder::class);
+
+            $now = CarbonImmutable::now('UTC');
+            $core = $this->seedCoreData($now);
+            $assets = $this->seedInfrastructureData($core, $now);
+            $this->seedOperationalData($core, $assets, $now);
+            $this->seedTemplateData($core, $now);
+            $this->seedNotificationData($core, $assets, $now);
+            $this->seedMonitoringData($core, $assets, $now);
+            $this->seedActionLogs($core, $now);
+        });
+    }
+
+    private function seedId(string $table, array $keys, array $row): int
+    {
+        $query = DB::table($table)->where(array_intersect_key($row, array_flip($keys)));
+
+        return $query->value('id') ?? DB::table($table)->insertGetId($row);
+    }
+
+    private function seedRows(string $table, array $keys, array $rows): void
+    {
+        foreach (array_is_list($rows) ? $rows : [$rows] as $row) {
+            $identity = array_intersect_key($row, array_flip($keys));
+
+            if (! DB::table($table)->where($identity)->exists()) {
+                DB::table($table)->insert($row);
+            }
+        }
     }
 
     /**
@@ -85,35 +53,10 @@ class ProjectDemoSeeder extends Seeder
      */
     private function seedCoreData(CarbonImmutable $now): array
     {
-        $roleIds = [
-            'super_admin' => DB::table('fg_roles')->insertGetId([
-                'name' => 'Super Administrator',
-                'permissions' => json_encode(['users:*', 'roles:*', 'repos:*', 'jobs:*', 'settings:*', 'customers:*'], JSON_THROW_ON_ERROR),
-                'scope' => 'system',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]),
-            'operator' => DB::table('fg_roles')->insertGetId([
-                'name' => 'Operations Manager',
-                'permissions' => json_encode(['repos:view', 'jobs:run', 'jobs:view', 'restores:create'], JSON_THROW_ON_ERROR),
-                'scope' => 'app',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]),
-            'auditor' => DB::table('fg_roles')->insertGetId([
-                'name' => 'Security Auditor',
-                'permissions' => json_encode(['repos:view', 'logs:view', 'reports:view'], JSON_THROW_ON_ERROR),
-                'scope' => 'app',
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]),
-        ];
-
-        $adminId = DB::table('fg_users')->insertGetId([
+        $adminId = $this->seedId('fg_users', ['username', 'email'], [
             'username' => 'admin',
             'email' => 'admin@fulgurite.local',
             'password' => Hash::make('Admin123!'),
-            'role_id' => $roleIds['super_admin'],
             'admin_notes' => 'Compte principal de demonstration avec acces complet.',
             'suspended_until' => null,
             'suspension_reason' => null,
@@ -131,11 +74,10 @@ class ProjectDemoSeeder extends Seeder
             'deleted_at' => null,
         ]);
 
-        $operatorId = DB::table('fg_users')->insertGetId([
+        $operatorId = $this->seedId('fg_users', ['username', 'email'], [
             'username' => 'ops_manager',
             'email' => 'ops.manager@fulgurite.local',
             'password' => Hash::make('OpsManager123!'),
-            'role_id' => $roleIds['operator'],
             'admin_notes' => 'Responsable des sauvegardes et des restaurations quotidiennes.',
             'suspended_until' => null,
             'suspension_reason' => null,
@@ -153,15 +95,14 @@ class ProjectDemoSeeder extends Seeder
             'deleted_at' => null,
         ]);
 
-        $auditorId = DB::table('fg_users')->insertGetId([
+        $auditorId = $this->seedId('fg_users', ['username', 'email'], [
             'username' => 'security_audit',
             'email' => 'security.audit@fulgurite.local',
             'password' => Hash::make('Audit123!'),
-            'role_id' => $roleIds['auditor'],
             'admin_notes' => 'Compte en lecture pour verifier les incidents et les journaux.',
             'suspended_until' => null,
             'suspension_reason' => null,
-            'expire_at' => $now->addMonths(6),
+            'expire_at' => null,
             'active' => true,
             'password_set_at' => $now->subDays(12),
             'last_login' => $now->subDays(1),
@@ -175,8 +116,121 @@ class ProjectDemoSeeder extends Seeder
             'deleted_at' => null,
         ]);
 
+        $acmeId = DB::table('fg_customers')->where('slug', 'acme-corporation')->value('id');
+        $northwindId = DB::table('fg_customers')->where('slug', 'northwind-labs')->value('id');
+        $projectIds = [];
+        foreach ([
+            'prod' => ['demo-finance', 'Finance Production', $acmeId, true],
+            'stage' => ['demo-staging', 'Applications Staging', $northwindId, true],
+            'internal' => ['demo-internal', 'Internal Operations', null, false],
+            'reporting' => ['demo-reporting', 'Finance Reporting', $acmeId, false],
+        ] as $key => [$slug, $name, $customerId, $statusPageEnabled]) {
+            $projectIds[$key] = $this->seedId('fg_projects', ['slug'], [
+                'slug' => $slug,
+                'name' => $name,
+                'description' => "Development fixtures for {$name}.",
+                'customer_id' => $customerId,
+                'status_page_enabled' => $statusPageEnabled,
+                'created_by' => $adminId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $roleIds = [
+            'super_admin' => $this->seedId('fg_roles', ['name', 'project_id'], [
+                'name' => 'Super Administrator',
+                'permissions' => json_encode(['users:*', 'roles:*', 'projects:*', 'invites:*', 'actionLogs:*', 'repos:*', 'hosts:*', 'jobs:*', 'restores:*', 'settings:*', 'customers:*'], JSON_THROW_ON_ERROR),
+                'scope' => 'system',
+                'project_id' => null,
+                'level' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]),
+            'operator' => $this->seedId('fg_roles', ['name', 'project_id'], [
+                'name' => 'Operations Manager',
+                'permissions' => json_encode(['projects:list', 'projects:view', 'repos:view', 'jobs:run', 'jobs:view', 'restores:create'], JSON_THROW_ON_ERROR),
+                'scope' => 'project',
+                'project_id' => $projectIds['prod'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]),
+            'auditor' => $this->seedId('fg_roles', ['name', 'project_id'], [
+                'name' => 'Security Auditor',
+                'permissions' => json_encode(['projects:list', 'projects:view', 'repos:view', 'actionLogs:list', 'actionLogs:view'], JSON_THROW_ON_ERROR),
+                'scope' => 'project',
+                'project_id' => $projectIds['stage'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]),
+        ];
+
+        $roleIds['finance_audit'] = $this->seedId('fg_roles', ['name', 'project_id'], [
+            'name' => 'Finance Audit Reader',
+            'scope' => 'project',
+            'project_id' => $projectIds['prod'],
+            'permissions' => json_encode(['actionLogs:list', 'actionLogs:view'], JSON_THROW_ON_ERROR),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $clientRoleId = $this->seedId('fg_roles', ['name', 'project_id'], [
+            'name' => 'Customer',
+            'scope' => 'project',
+            'project_id' => $projectIds['prod'],
+            'permissions' => json_encode(['project-status:view'], JSON_THROW_ON_ERROR),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        foreach ([
+            ['acme_status', 'status@acme.example', 'Camille', 'Finance'],
+            ['acme_contact', 'support@acme.example', 'Robin', 'Support'],
+        ] as [$username, $email, $firstName, $lastName]) {
+            $clientUserId = $this->seedId('fg_users', ['username', 'email'], [
+                'username' => $username,
+                'email' => $email,
+                'password' => Hash::make('CustomerDemo123!'),
+                'customer_id' => $acmeId,
+                'active' => true,
+                'password_set_at' => $now,
+                'created_by' => $adminId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $contactId = $this->seedId('fg_contacts', ['user_id'], [
+                'user_id' => $clientUserId,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $settingsId = $this->seedId('fg_user_settings', ['user_id'], [
+                'user_id' => $clientUserId,
+                'preferred_locale' => 'fr_FR',
+                'primary_second_factor' => '0',
+                'second_factor_methods' => '[]',
+                'totp_secret_id' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            DB::table('fg_users')->where('id', $clientUserId)->whereNull('user_settings_id')->update([
+                'contact_id' => $contactId,
+                'user_settings_id' => $settingsId,
+            ]);
+
+            if ($username === 'acme_status') {
+                $this->seedRows('fg_user_roles', ['user_id', 'role_id'], [
+                    'user_id' => $clientUserId,
+                    'role_id' => $clientRoleId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        }
+
         $contactIds = [
-            'admin' => DB::table('fg_contacts')->insertGetId([
+            'admin' => $this->seedId('fg_contacts', ['user_id'], [
                 'first_name' => 'Alice',
                 'last_name' => 'Martin',
                 'phone' => 612345678,
@@ -186,7 +240,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(180),
                 'updated_at' => $now->subDays(3),
             ]),
-            'operator' => DB::table('fg_contacts')->insertGetId([
+            'operator' => $this->seedId('fg_contacts', ['user_id'], [
                 'first_name' => 'Benoit',
                 'last_name' => 'Carpentier',
                 'phone' => 623456789,
@@ -196,7 +250,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(90),
                 'updated_at' => $now->subDays(2),
             ]),
-            'auditor' => DB::table('fg_contacts')->insertGetId([
+            'auditor' => $this->seedId('fg_contacts', ['user_id'], [
                 'first_name' => 'Claire',
                 'last_name' => 'Roussel',
                 'phone' => 634567891,
@@ -209,7 +263,7 @@ class ProjectDemoSeeder extends Seeder
         ];
 
         $settingIds = [
-            'admin' => DB::table('fg_user_settings')->insertGetId([
+            'admin' => $this->seedId('fg_user_settings', ['user_id'], [
                 'preferred_locale' => 'fr_FR',
                 'preferred_timezone' => 'Europe/Paris',
                 'preferred_start_page' => 'dashboard',
@@ -217,40 +271,43 @@ class ProjectDemoSeeder extends Seeder
                 'repo_scope_json' => json_encode(['include' => ['*']], JSON_THROW_ON_ERROR),
                 'host_scope_mode' => 'all',
                 'host_scope_json' => json_encode(['include' => ['*']], JSON_THROW_ON_ERROR),
-                'force_actions_json' => json_encode(["change_password"], JSON_THROW_ON_ERROR),
-                'primary_second_factor' => 'totp',
-                'totp_enabled' => true,
+                'force_actions_json' => json_encode([], JSON_THROW_ON_ERROR),
+                'primary_second_factor' => '0',
+                'second_factor_methods' => '[]',
+                'totp_enabled' => false,
                 'totp_secret_id' => 0,
                 'user_id' => $adminId,
                 'created_at' => $now->subDays(180),
                 'updated_at' => $now->subDays(2),
             ]),
-            'operator' => DB::table('fg_user_settings')->insertGetId([
+            'operator' => $this->seedId('fg_user_settings', ['user_id'], [
                 'preferred_locale' => 'fr_FR',
                 'preferred_timezone' => 'Europe/Paris',
-                'preferred_start_page' => 'repositories',
+                'preferred_start_page' => 'dashboard',
                 'repo_scope_mode' => 'subset',
                 'repo_scope_json' => json_encode(['include' => ['prod-finance', 'staging-apps']], JSON_THROW_ON_ERROR),
                 'host_scope_mode' => 'subset',
                 'host_scope_json' => json_encode(['include' => ['prod-node-01', 'staging-node-01']], JSON_THROW_ON_ERROR),
                 'force_actions_json' => json_encode([], JSON_THROW_ON_ERROR),
-                'primary_second_factor' => 'email',
+                'primary_second_factor' => '0',
+                'second_factor_methods' => '[]',
                 'totp_enabled' => false,
                 'totp_secret_id' => 0,
                 'user_id' => $operatorId,
                 'created_at' => $now->subDays(90),
                 'updated_at' => $now->subDays(1),
             ]),
-            'auditor' => DB::table('fg_user_settings')->insertGetId([
+            'auditor' => $this->seedId('fg_user_settings', ['user_id'], [
                 'preferred_locale' => 'en_US',
                 'preferred_timezone' => 'UTC',
-                'preferred_start_page' => 'reports',
+                'preferred_start_page' => 'dashboard',
                 'repo_scope_mode' => 'all',
                 'repo_scope_json' => json_encode(['include' => ['*']], JSON_THROW_ON_ERROR),
                 'host_scope_mode' => 'all',
                 'host_scope_json' => json_encode(['include' => ['*']], JSON_THROW_ON_ERROR),
-                'force_actions_json' => json_encode(['read_only_mode' => true], JSON_THROW_ON_ERROR),
-                'primary_second_factor' => 'none',
+                'force_actions_json' => json_encode([], JSON_THROW_ON_ERROR),
+                'primary_second_factor' => '0',
+                'second_factor_methods' => '[]',
                 'totp_enabled' => false,
                 'totp_secret_id' => 0,
                 'user_id' => $auditorId,
@@ -259,23 +316,23 @@ class ProjectDemoSeeder extends Seeder
             ]),
         ];
 
-        DB::table('fg_users')->where('id', $adminId)->update([
+        DB::table('fg_users')->where('id', $adminId)->whereNull('user_settings_id')->update([
             'contact_id' => $contactIds['admin'],
             'user_settings_id' => $settingIds['admin'],
             'updated_by' => $adminId,
         ]);
 
-        DB::table('fg_users')->where('id', $operatorId)->update([
+        DB::table('fg_users')->where('id', $operatorId)->whereNull('user_settings_id')->update([
             'contact_id' => $contactIds['operator'],
             'user_settings_id' => $settingIds['operator'],
         ]);
 
-        DB::table('fg_users')->where('id', $auditorId)->update([
+        DB::table('fg_users')->where('id', $auditorId)->whereNull('user_settings_id')->update([
             'contact_id' => $contactIds['auditor'],
             'user_settings_id' => $settingIds['auditor'],
         ]);
 
-        DB::table('fg_user_roles')->insert([
+        $this->seedRows('fg_user_roles', ['user_id', 'role_id'], [
             [
                 'user_id' => $adminId,
                 'role_id' => $roleIds['super_admin'],
@@ -289,6 +346,12 @@ class ProjectDemoSeeder extends Seeder
                 'updated_at' => $now,
             ],
             [
+                'user_id' => $operatorId,
+                'role_id' => $roleIds['finance_audit'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
                 'user_id' => $auditorId,
                 'role_id' => $roleIds['auditor'],
                 'created_at' => $now,
@@ -296,20 +359,22 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_user_invitations')->insert([
+        $this->seedRows('fg_user_invitations', ['token_hash'], [
             'token_hash' => hash('sha256', 'invite-ops-manager'),
             'expires_at' => $now->subDays(25),
             'accepted_at' => $now->subDays(28),
-            'revoked_at' => $now->subDays(20),
-            'user_id' => $operatorId,
-            'user_setting_id' => $settingIds['operator'],
+            'revoked_at' => null,
+            'email' => 'ops.manager@fulgurite.local',
+            'username' => 'ops_manager',
+            'payload' => json_encode(['roles' => []], JSON_THROW_ON_ERROR),
+            'status' => 'accepted',
+            'accepted_user_id' => $operatorId,
             'invited_by' => $adminId,
-            'contact_id' => $contactIds['operator'],
             'created_at' => $now->subDays(29),
             'updated_at' => $now->subDays(20),
         ]);
 
-        DB::table('fg_active_sessions')->insert([
+        $this->seedRows('fg_active_sessions', ['session_token'], [
             [
                 'session_token' => hash('sha256', 'admin-session'),
                 'ip_address' => '192.168.10.15',
@@ -328,7 +393,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_activity_logs')->insert([
+        $this->seedRows('fg_activity_logs', ['user_id', 'action'], [
             [
                 'username' => 'admin',
                 'action' => 'user.created',
@@ -364,7 +429,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_login_attempts')->insert([
+        $this->seedRows('fg_login_attempts', ['username', 'scope', 'success', 'ip_address'], [
             [
                 'scope'=> 'Internal API',
                 'ip_address' => '192.168.10.15',
@@ -394,7 +459,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_app_settings')->insert([
+        $this->seedRows('fg_app_settings', ['setting_key'], [
             [
                 'setting_key' => 'ui.default_locale',
                 'value_format' => 'text',
@@ -425,30 +490,13 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_password_reset_tokens')->insert([
-            'email' => 'security.audit@fulgurite.local',
-            'token' => hash('sha256', 'reset-security-audit'),
-            'created_at' => $now->subHours(5),
-        ]);
-
-        DB::table('fg_sessions')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $adminId,
-            'ip_address' => '192.168.10.15',
-            'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-            'payload' => base64_encode(json_encode(['guard' => 'web', 'username' => 'admin'], JSON_THROW_ON_ERROR)),
-            'last_activity' => $now->subMinutes(8)->getTimestamp(),
-        ]);
-
         return [
             'users' => [
                 'admin' => $adminId,
                 'operator' => $operatorId,
                 'auditor' => $auditorId,
             ],
-            'contacts' => $contactIds,
-            'settings' => $settingIds,
-            'roles' => $roleIds,
+            'projects' => $projectIds,
         ];
     }
 
@@ -462,7 +510,7 @@ class ProjectDemoSeeder extends Seeder
         $operatorId = $core['users']['operator'];
 
         $retentionIds = [
-            'prod' => DB::table('fg_retention_policies')->insertGetId([
+            'prod' => $this->seedId('fg_retention_policies', ['name'], [
                 'name' => 'Production standard',
                 'description' => 'Conserve les snapshots critiques pour les environnements de production.',
                 'keep_last' => 14,
@@ -476,7 +524,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(120),
                 'updated_at' => $now->subDays(3),
             ]),
-            'stage' => DB::table('fg_retention_policies')->insertGetId([
+            'stage' => $this->seedId('fg_retention_policies', ['name'], [
                 'name' => 'Staging court terme',
                 'description' => 'Retention plus legere pour les environnements de validation.',
                 'keep_last' => 7,
@@ -493,8 +541,9 @@ class ProjectDemoSeeder extends Seeder
         ];
 
         $repoIds = [
-            'prod-finance' => DB::table('fg_repos')->insertGetId([
+            'prod-finance' => $this->seedId('fg_repos', ['name', 'project_id'], [
                 'name' => 'prod-finance',
+                'project_id' => $core['projects']['prod'],
                 'description' => 'Depot Restic principal pour les donnees finance et reporting.',
                 'alert_hours' => 6,
                 'enabled' => true,
@@ -506,8 +555,9 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(100),
                 'updated_at' => $now->subHours(6),
             ]),
-            'staging-apps' => DB::table('fg_repos')->insertGetId([
+            'staging-apps' => $this->seedId('fg_repos', ['name', 'project_id'], [
                 'name' => 'staging-apps',
+                'project_id' => $core['projects']['stage'],
                 'description' => 'Depot Restic de preproduction pour les applications internes.',
                 'alert_hours' => 12,
                 'enabled' => true,
@@ -522,7 +572,7 @@ class ProjectDemoSeeder extends Seeder
         ];
 
         $secretRefIds = [
-            'admin_private_key' => DB::table('fg_secret_refs')->insertGetId([
+            'admin_private_key' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'private_key',
                 'provider' => 'vault',
                 'path_ref' => 'kv/ssh/admin-prod',
@@ -534,7 +584,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(100),
                 'updated_at' => $now->subDays(2),
             ]),
-            'ops_private_key' => DB::table('fg_secret_refs')->insertGetId([
+            'ops_private_key' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'private_key',
                 'provider' => 'vault',
                 'path_ref' => 'kv/ssh/ops-stage',
@@ -546,7 +596,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(80),
                 'updated_at' => $now->subDays(1),
             ]),
-            'prod_repo_password' => DB::table('fg_secret_refs')->insertGetId([
+            'prod_repo_password' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'repo_password',
                 'provider' => 'vault',
                 'path_ref' => 'kv/repos/prod-finance/password',
@@ -558,7 +608,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(100),
                 'updated_at' => $now->subDays(2),
             ]),
-            'staging_repo_password' => DB::table('fg_secret_refs')->insertGetId([
+            'staging_repo_password' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'repo_password',
                 'provider' => 'vault',
                 'path_ref' => 'kv/repos/staging-apps/password',
@@ -570,7 +620,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(70),
                 'updated_at' => $now->subDays(1),
             ]),
-            'sudo_prod' => DB::table('fg_secret_refs')->insertGetId([
+            'sudo_prod' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'sudo_password',
                 'provider' => 'vault',
                 'path_ref' => 'kv/hosts/prod-node-01/sudo',
@@ -582,7 +632,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(100),
                 'updated_at' => $now->subDays(2),
             ]),
-            'sudo_stage' => DB::table('fg_secret_refs')->insertGetId([
+            'sudo_stage' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'sudo_password',
                 'provider' => 'vault',
                 'path_ref' => 'kv/hosts/staging-node-01/sudo',
@@ -594,7 +644,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(70),
                 'updated_at' => $now->subDays(1),
             ]),
-            'approved_host_key' => DB::table('fg_secret_refs')->insertGetId([
+            'approved_host_key' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'private_key',
                 'provider' => 'known_hosts',
                 'path_ref' => 'known_hosts/prod-node-01/approved',
@@ -606,7 +656,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(60),
                 'updated_at' => $now->subDays(2),
             ]),
-            'detected_host_key' => DB::table('fg_secret_refs')->insertGetId([
+            'detected_host_key' => $this->seedId('fg_secret_refs', ['path_ref'], [
                 'usage' => 'private_key',
                 'provider' => 'known_hosts',
                 'path_ref' => 'known_hosts/prod-node-01/detected',
@@ -621,7 +671,7 @@ class ProjectDemoSeeder extends Seeder
         ];
 
         $sshKeyIds = [
-            'prod' => DB::table('fg_ssh_keys')->insertGetId([
+            'prod' => $this->seedId('fg_ssh_keys', ['name'], [
                 'name' => 'prod-admin-key',
                 'description' => 'Cle publique pour les noeuds de production.',
                 'public_key' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFulguriteProdKey admin@fulgurite.local',
@@ -630,7 +680,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(100),
                 'updated_at' => $now->subDays(2),
             ]),
-            'stage' => DB::table('fg_ssh_keys')->insertGetId([
+            'stage' => $this->seedId('fg_ssh_keys', ['name'], [
                 'name' => 'stage-ops-key',
                 'description' => 'Cle publique pour les environnements de staging.',
                 'public_key' => 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFulguriteStageKey ops@fulgurite.local',
@@ -642,8 +692,9 @@ class ProjectDemoSeeder extends Seeder
         ];
 
         $hostIds = [
-            'prod-node-01' => DB::table('fg_hosts')->insertGetId([
+            'prod-node-01' => $this->seedId('fg_hosts', ['name', 'project_id'], [
                 'name' => 'prod-node-01',
+                'project_id' => $core['projects']['prod'],
                 'description' => 'Serveur principal de restauration pour la finance.',
                 'hostname' => 'prod-node-01.internal.local',
                 'port' => 22,
@@ -655,8 +706,9 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(100),
                 'updated_at' => $now->subDays(2),
             ]),
-            'staging-node-01' => DB::table('fg_hosts')->insertGetId([
+            'staging-node-01' => $this->seedId('fg_hosts', ['name', 'project_id'], [
                 'name' => 'staging-node-01',
+                'project_id' => $core['projects']['stage'],
                 'description' => 'Serveur de validation pour les copies de depots.',
                 'hostname' => 'staging-node-01.internal.local',
                 'port' => 2222,
@@ -668,9 +720,22 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(70),
                 'updated_at' => $now->subDays(1),
             ]),
+            'prod-restore-01' => $this->seedId('fg_hosts', ['name', 'project_id'], [
+                'name' => 'prod-restore-01',
+                'project_id' => $core['projects']['prod'],
+                'description' => 'Separate destination for recovery exercises.',
+                'hostname' => 'prod-restore-01.example.test',
+                'port' => 22,
+                'user' => 'deploy',
+                'restore_managed_root' => '/srv/restore/prod-finance',
+                'ssh_key_id' => $sshKeyIds['prod'],
+                'sudo_pass_ref' => $secretRefIds['sudo_prod'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]),
         ];
 
-        DB::table('fg_storage_targets')->insert([
+        $this->seedRows('fg_storage_targets', ['owner_id', 'owner_type', 'path'], [
             [
                 'target_type' => 'repo_path',
                 'path' => '/var/lib/restic/prod-finance',
@@ -699,7 +764,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_alert_logs')->insert([
+        $this->seedRows('fg_alert_logs', ['repo_id', 'alert_type'], [
             [
                 'repo_name' => 'prod-finance',
                 'alert_type' => 'stale_snapshot',
@@ -726,7 +791,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_theme_requests')->insert([
+        $this->seedRows('fg_theme_requests', ['store_entry_key'], [
             [
                 'source_type' => 'url',
                 'source_url' => 'https://themes.example.test/emerald-ops',
@@ -746,7 +811,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_ssh_host_trusts')->insert([
+        $this->seedRows('fg_ssh_host_trusts', ['remote_host', 'remote_port'], [
             'remote_host' => 'prod-node-01.internal.local',
             'remote_port' => 22,
             'approved_key_type' => 'ssh-ed25519',
@@ -778,9 +843,8 @@ class ProjectDemoSeeder extends Seeder
     /**
      * @param array<string, mixed> $core
      * @param array<string, mixed> $assets
-     * @return array<string, mixed>
      */
-    private function seedOperationalData(array $core, array $assets, CarbonImmutable $now): array
+    private function seedOperationalData(array $core, array $assets, CarbonImmutable $now): void
     {
         $adminId = $core['users']['admin'];
         $operatorId = $core['users']['operator'];
@@ -789,33 +853,8 @@ class ProjectDemoSeeder extends Seeder
         $hostProdId = $assets['hosts']['prod-node-01'];
         $hostStageId = $assets['hosts']['staging-node-01'];
 
-        $jobIds = [
-            'backup-prod' => DB::table('fg_jobs')->insertGetId([
-                'name' => 'Nightly production backup',
-                'enabled' => true,
-                'jobable_type' => 'App\Models\Repos',
-                'jobable_id' => $repoProdId,
-                'created_by' => $adminId,
-                'updated_by' => $operatorId,
-                'deleted_by' => null,
-                'created_at' => $now->subDays(60),
-                'updated_at' => $now->subHours(12),
-            ]),
-            'copy-stage' => DB::table('fg_jobs')->insertGetId([
-                'name' => 'Staging repo replication',
-                'enabled' => true,
-                'jobable_type' => 'App\Models\Repos',
-                'jobable_id' => $repoStageId,
-                'created_by' => $adminId,
-                'updated_by' => $operatorId,
-                'deleted_by' => null,
-                'created_at' => $now->subDays(50),
-                'updated_at' => $now->subHours(5),
-            ]),
-        ];
-
         $backupJobIds = [
-            'prod' => DB::table('fg_backup_jobs')->insertGetId([
+            'prod' => $this->seedId('fg_backup_jobs', ['name'], [
                 'name' => 'Backup finance production',
                 'description' => 'Sauvegarde nocturne du depot de production finance.',
                 'source_paths' => json_encode(['/srv/finance', '/srv/reporting'], JSON_THROW_ON_ERROR),
@@ -832,7 +871,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subDays(60),
                 'updated_at' => $now->subDays(1),
             ]),
-            'stage' => DB::table('fg_backup_jobs')->insertGetId([
+            'stage' => $this->seedId('fg_backup_jobs', ['name'], [
                 'name' => 'Backup staging applications',
                 'description' => 'Sauvegarde reguliere des applications en preproduction.',
                 'source_paths' => json_encode(['/srv/staging/apps'], JSON_THROW_ON_ERROR),
@@ -851,85 +890,140 @@ class ProjectDemoSeeder extends Seeder
             ]),
         ];
 
-        DB::table('fg_job_schedules')->insert([
-            [
-                'frequency_type' => 'interval',
-                'run_days' => json_encode(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], JSON_THROW_ON_ERROR),
-                'run_hours' => json_encode(['01:00'], JSON_THROW_ON_ERROR),
-                'interval_hours' => json_encode([24], JSON_THROW_ON_ERROR),
-                'next_run_at' => $now->addHours(14),
-                'last_run_at' => $now->subHours(10),
-                'job_id' => $jobIds['backup-prod'],
+        $productionProjectId = $core['projects']['prod'];
+        $stagingProjectId = $core['projects']['stage'];
+        $jobIds = [];
+        foreach ([
+            'backup-prod' => ['Nightly production backup', $productionProjectId, $hostProdId, $repoProdId, $backupJobIds['prod']],
+            'backup-stage' => ['Staging application backup', $stagingProjectId, $hostStageId, $repoStageId, $backupJobIds['stage']],
+        ] as $key => [$name, $projectId, $hostId, $repoId, $backupId]) {
+            $jobIds[$key] = $this->seedId('fg_jobs', ['name', 'project_id'], [
+                'name' => $name,
+                'project_id' => $projectId,
+                'source_host_id' => $hostId,
+                'destination_repo_id' => $repoId,
+                'enabled' => true,
+                'jobable_type' => 'backup',
+                'jobable_id' => $backupId,
+                'created_by' => $adminId,
+                'updated_by' => $operatorId,
                 'created_at' => $now->subDays(60),
-                'updated_at' => $now->subHours(10),
-            ],
-            [
-                'frequency_type' => 'interval',
-                'run_days' => json_encode(['mon', 'wed', 'fri'], JSON_THROW_ON_ERROR),
-                'run_hours' => json_encode(['03:00'], JSON_THROW_ON_ERROR),
-                'interval_hours' => json_encode([48], JSON_THROW_ON_ERROR),
-                'next_run_at' => $now->addDays(1),
-                'last_run_at' => $now->subDays(1),
-                'job_id' => $jobIds['copy-stage'],
-                'created_at' => $now->subDays(50),
-                'updated_at' => $now->subDays(1),
-            ],
+                'updated_at' => $now->subHours(12),
+            ]);
+        }
+
+        // The copy configuration also references its parent job.
+        $jobIds['copy-stage'] = $this->seedId('fg_jobs', ['name', 'project_id'], [
+            'name' => 'Staging repo replication',
+            'project_id' => $stagingProjectId,
+            'source_host_id' => $hostStageId,
+            'enabled' => true,
+            'jobable_type' => 'copy',
+            'jobable_id' => 0,
+            'created_by' => $adminId,
+            'updated_by' => $operatorId,
+            'created_at' => $now->subDays(50),
+            'updated_at' => $now->subHours(5),
         ]);
 
-        DB::table('fg_job_runs')->insert([
+        $localTime = $now->setTimezone('Europe/Paris');
+        $todaySlot = $localTime->setTime(1, 0);
+        $nextSlot = $todaySlot->greaterThan($localTime) ? $todaySlot : $todaySlot->addDay();
+        $lastSlot = $nextSlot->subDay()->utc();
+        $productionScheduleId = $this->seedId('fg_job_schedules', ['project_id', 'frequency_type', 'timezone'], [
+            'project_id' => $productionProjectId,
+            'frequency_type' => 'daily',
+            'timezone' => 'Europe/Paris',
+            'run_hours' => '["01:00"]',
+            'next_run_at' => $nextSlot->utc(),
+            'last_run_at' => $lastSlot,
+            'created_at' => $now->subDays(60),
+            'updated_at' => $now->subHours(10),
+        ]);
+
+        $stagingScheduleId = $this->seedId('fg_job_schedules', ['project_id', 'frequency_type', 'interval_minutes'], [
+            'project_id' => $stagingProjectId,
+            'frequency_type' => 'interval',
+            'interval_minutes' => 2880,
+            'next_run_at' => $now->addHours(43),
+            'last_run_at' => $now->subHours(5),
+            'created_at' => $now->subDays(50),
+            'updated_at' => $now->subHours(5),
+        ]);
+
+        foreach ([
+            [$productionProjectId, $productionScheduleId, $jobIds['backup-prod']],
+            [$stagingProjectId, $stagingScheduleId, $jobIds['backup-stage']],
+            [$stagingProjectId, $stagingScheduleId, $jobIds['copy-stage']],
+        ] as [$projectId, $scheduleId, $jobId]) {
+            $this->seedRows('fg_job_schedule_jobs', ['schedule_id', 'job_id'], [
+                'project_id' => $projectId,
+                'schedule_id' => $scheduleId,
+                'job_id' => $jobId,
+            ]);
+        }
+
+        $snapshotId = hash('sha256', 'fulgurite-demo-finance-snapshot');
+
+        $this->seedRows('fg_job_runs', ['job_id', 'trigger_type', 'status'], [
             [
                 'trigger_type' => 'schedule',
                 'status' => 'success',
-                'scheduled_for' => $now->subHours(11),
-                'started_at' => $now->subHours(10)->subMinutes(55),
-                'completed_at' => $now->subHours(10)->subMinutes(20),
+                'scheduled_for' => $lastSlot,
+                'started_at' => $lastSlot,
+                'completed_at' => $lastSlot->addMinutes(10)->min($now),
                 'attempts' => 1,
                 'exit_code' => 0,
                 'summary' => 'Sauvegarde terminee avec succes.',
                 'details_json' => json_encode(['snapshots' => 1, 'files_changed' => 248], JSON_THROW_ON_ERROR),
                 'job_id' => $jobIds['backup-prod'],
-                'created_at' => $now->subHours(11),
-                'updated_at' => $now->subHours(10)->subMinutes(20),
+                'schedule_id' => $productionScheduleId,
+                'snapshot_id' => $snapshotId,
+                'snapshot_repo_id' => $repoProdId,
+                'created_at' => $lastSlot,
+                'updated_at' => $lastSlot->addMinutes(10)->min($now),
             ],
             [
-                'trigger_type' => 'retry',
+                'trigger_type' => 'schedule',
                 'status' => 'failed',
                 'scheduled_for' => $now->subHours(5),
-                'started_at' => $now->subHours(5)->subMinutes(5),
+                'started_at' => $now->subHours(5)->addMinutes(2),
                 'completed_at' => $now->subHours(4)->subMinutes(48),
                 'attempts' => 2,
                 'exit_code' => 12,
                 'summary' => 'La replication de staging a echoue apres deux tentatives.',
                 'details_json' => json_encode(['reason' => 'SSH handshake timeout'], JSON_THROW_ON_ERROR),
                 'job_id' => $jobIds['copy-stage'],
+                'schedule_id' => $stagingScheduleId,
                 'created_at' => $now->subHours(5),
                 'updated_at' => $now->subHours(4)->subMinutes(48),
             ],
         ]);
 
-        DB::table('fg_copy_jobs')->insert([
-            [
-                'name' => 'Replication staging to validation host',
-                'description' => 'Copie le depot staging vers le serveur de validation pour verification.',
-                'dest_path' => '/srv/copies/staging-apps',
-                'schedule_enabled' => true,
-                'notification_policy' => json_encode(['mail' => ['failed'], 'ui' => ['failed', 'success']], JSON_THROW_ON_ERROR),
-                'retry_policy' => json_encode(['max_attempts' => 2, 'backoff_minutes' => 20], JSON_THROW_ON_ERROR),
-                'repo_src_id' => $repoStageId,
-                'job_id' => $jobIds['copy-stage'],
-                'host_id' => $hostStageId,
-                'repo_src_password_ref' => $assets['secret_refs']['staging_repo_password'],
-                'repo_dest_password_ref' => $assets['secret_refs']['prod_repo_password'],
-                'src_ssh_key_ref' => $assets['ssh_keys']['stage'],
-                'dest_ssh_key_ref' => $assets['ssh_keys']['prod'],
-                'src_sudo_password_ref' => $assets['secret_refs']['sudo_stage'],
-                'dest_sudo_password_ref' => $assets['secret_refs']['sudo_prod'],
-                'created_at' => $now->subDays(45),
-                'updated_at' => $now->subHours(4),
-            ],
+        $copyId = $this->seedId('fg_copy_jobs', ['job_id', 'name'], [
+            'name' => 'Replication staging to validation host',
+            'description' => 'Copie le depot staging vers le serveur de validation pour verification.',
+            'dest_path' => '/srv/copies/staging-apps',
+            'schedule_enabled' => true,
+            'notification_policy' => json_encode(['mail' => ['failed'], 'ui' => ['failed', 'success']], JSON_THROW_ON_ERROR),
+            'retry_policy' => json_encode(['max_attempts' => 2, 'backoff_minutes' => 20], JSON_THROW_ON_ERROR),
+            'repo_src_id' => $repoStageId,
+            'job_id' => $jobIds['copy-stage'],
+            'host_id' => $hostStageId,
+            'repo_src_password_ref' => $assets['secret_refs']['staging_repo_password'],
+            'repo_dest_password_ref' => $assets['secret_refs']['staging_repo_password'],
+            'src_ssh_key_ref' => $assets['ssh_keys']['stage'],
+            'dest_ssh_key_ref' => $assets['ssh_keys']['stage'],
+            'src_sudo_password_ref' => $assets['secret_refs']['sudo_stage'],
+            'dest_sudo_password_ref' => $assets['secret_refs']['sudo_stage'],
+            'created_at' => $now->subDays(45),
+            'updated_at' => $now->subHours(4),
         ]);
 
-        DB::table('fg_hook_scripts')->insert([
+        DB::table('fg_jobs')->where('id', $jobIds['copy-stage'])
+            ->where('jobable_type', 'copy')->where('jobable_id', 0)->update(['jobable_id' => $copyId]);
+
+        $this->seedRows('fg_hook_scripts', ['content_path'], [
             [
                 'name' => 'Notify before backup',
                 'description' => 'Prepare le contexte de notification avant lancement.',
@@ -958,7 +1052,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_hookables')->insert([
+        $this->seedRows('fg_hookables', ['hookable_type', 'hookable_id', 'event'], [
             [
                 'event' => 'backup.completed',
                 'enabled' => true,
@@ -981,12 +1075,13 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_restore_logs')->insert([
+        $this->seedRows('fg_restore_logs', ['repo_id', 'snapshot_id', 'host_id', 'target_path'], [
             [
                 'type' => 'partial',
                 'status' => 'success',
                 'reason' => 'Restauration d un export comptable demande par le support.',
-                'snapshot_id' => 'snapshot-prod-finance-20260426',
+                'snapshot_id' => $snapshotId,
+                'project_id' => $productionProjectId,
                 'snapshot_host' => 'prod-finance.internal.local',
                 'snapshot_path' => '/srv/finance',
                 'target_path' => '/srv/restore/prod-finance/export-2026-04-26',
@@ -1000,18 +1095,14 @@ class ProjectDemoSeeder extends Seeder
                 'exit_code' => 0,
                 'error_code' => null,
                 'error_message' => null,
-                'started_at' => $now->subDays(2)->subMinutes(20),
-                'finished_at' => $now->subDays(2),
+                'started_at' => $lastSlot->addMinutes(15)->min($now),
+                'finished_at' => $lastSlot->addMinutes(25)->min($now),
                 'repo_id' => $repoProdId,
                 'restored_by' => $operatorId,
-                'host_id' => $hostProdId,
+                'host_id' => $assets['hosts']['prod-restore-01'],
             ],
         ]);
 
-        return [
-            'jobs' => $jobIds,
-            'backup_jobs' => $backupJobIds,
-        ];
     }
 
     /**
@@ -1022,7 +1113,7 @@ class ProjectDemoSeeder extends Seeder
         $adminId = $core['users']['admin'];
         $operatorId = $core['users']['operator'];
 
-        $backupTemplateId = DB::table('fg_template_sets')->insertGetId([
+        $backupTemplateId = $this->seedId('fg_template_sets', ['template_key', 'version'], [
             'template_type' => 'backup',
             'template_key' => 'backup-linux-standard',
             'source_kind' => 'system',
@@ -1041,7 +1132,7 @@ class ProjectDemoSeeder extends Seeder
             'updated_at' => $now->subDays(3),
         ]);
 
-        $notificationTemplateId = DB::table('fg_template_sets')->insertGetId([
+        $notificationTemplateId = $this->seedId('fg_template_sets', ['template_key', 'version'], [
             'template_type' => 'notification',
             'template_key' => 'notification-backup-failure',
             'source_kind' => 'user',
@@ -1060,7 +1151,7 @@ class ProjectDemoSeeder extends Seeder
             'updated_at' => $now->subDays(1),
         ]);
 
-        DB::table('fg_template_payloads')->insert([
+        $this->seedRows('fg_template_payloads', ['template_set_id', 'checksum'], [
             [
                 'payload' => json_encode([
                     'paths' => ['/srv/data'],
@@ -1084,7 +1175,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_template_usages')->insert([
+        $this->seedRows('fg_template_usages', ['template_set_id', 'usage_kind'], [
             [
                 'usage_kind' => 'create_form',
                 'template_set_id' => $backupTemplateId,
@@ -1111,7 +1202,7 @@ class ProjectDemoSeeder extends Seeder
         $auditorId = $core['users']['auditor'];
 
         $eventIds = [
-            'backup_failed' => DB::table('fg_notification_events')->insertGetId([
+            'backup_failed' => $this->seedId('fg_notification_events', ['dedupe_key'], [
                 'profile_key' => 'default',
                 'event_key' => 'failed',
                 'dedupe_key' => 'repo-staging-copy-failed',
@@ -1123,7 +1214,7 @@ class ProjectDemoSeeder extends Seeder
                 'created_at' => $now->subHours(4),
                 'updated_at' => $now->subHours(4),
             ]),
-            'backup_warning' => DB::table('fg_notification_events')->insertGetId([
+            'backup_warning' => $this->seedId('fg_notification_events', ['dedupe_key'], [
                 'profile_key' => 'default',
                 'event_key' => 'warning',
                 'dedupe_key' => 'repo-prod-stale',
@@ -1137,7 +1228,7 @@ class ProjectDemoSeeder extends Seeder
             ]),
         ];
 
-        DB::table('fg_notification_deliveries')->insert([
+        $this->seedRows('fg_notification_deliveries', ['provider_message_id'], [
             [
                 'channel' => 'mail',
                 'status' => 'sent',
@@ -1170,7 +1261,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_notifications_inbox')->insert([
+        $this->seedRows('fg_notifications_inbox', ['user_id', 'notification_event_id', 'title'], [
             [
                 'title' => 'Replication failed for staging-apps',
                 'body' => 'Relancer la copie du depot staging-apps depuis le tableau de bord.',
@@ -1216,13 +1307,12 @@ class ProjectDemoSeeder extends Seeder
     /**
      * @param array<string, mixed> $core
      * @param array<string, mixed> $assets
-     * @param array<string, mixed> $jobs
      */
-    private function seedMonitoringData(array $core, array $assets, array $jobs, CarbonImmutable $now): void
+    private function seedMonitoringData(array $core, array $assets, CarbonImmutable $now): void
     {
         $adminId = $core['users']['admin'];
 
-        DB::table('fg_repo_metrics_hostory')->insert([
+        $this->seedRows('fg_repo_metrics_hostory', ['repo_id', 'bucket_granularity', 'source'], [
             [
                 'bucket_granularity' => 'daily',
                 'snapshot_count' => 42,
@@ -1251,7 +1341,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_repo_runtime_status')->insert([
+        $this->seedRows('fg_repo_runtime_status', ['repo_id'], [
             [
                 'snapshot_count' => 42,
                 'freshness_hours' => 5.5,
@@ -1284,7 +1374,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_storage_measurements')->insert([
+        $this->seedRows('fg_storage_measurements', ['target_type', 'target_id', 'metric_kind'], [
             [
                 'metric_kind' => 'directory_size',
                 'status' => 'success',
@@ -1317,7 +1407,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_secret_broker_status')->insert([
+        $this->seedRows('fg_secret_broker_status', ['cluster_name', 'node_id'], [
             [
                 'cluster_name' => 'vault-eu-west',
                 'node_id' => 'vault-01',
@@ -1344,7 +1434,7 @@ class ProjectDemoSeeder extends Seeder
             ],
         ]);
 
-        DB::table('fg_secret_broker_events')->insert([
+        $this->seedRows('fg_secret_broker_events', ['cluster_name', 'node_id', 'event_type', 'severity'], [
             [
                 'endpoint' => 'https://vault-01.internal.local:8200',
                 'cluster_name' => 'vault-eu-west',
@@ -1370,5 +1460,36 @@ class ProjectDemoSeeder extends Seeder
                 'updated_at' => $now->subHours(2),
             ],
         ]);
+    }
+
+    private function seedActionLogs(array $core, CarbonImmutable $now): void
+    {
+        foreach ([
+            ['prod', 'operator', 'demo.backup.completed', 'success', 'Sauvegarde Finance terminée.'],
+            ['stage', 'admin', 'demo.copy.failed', 'error', 'La réplication de staging a échoué.'],
+            ['prod', 'operator', 'demo.restore.reviewed', 'info', 'Restauration Finance vérifiée.'],
+        ] as [$projectKey, $actorKey, $action, $severity, $description]) {
+            $project = Project::query()->findOrFail($core['projects'][$projectKey]);
+            $logId = $this->seedId('fg_action_logs', ['user_id', 'action', 'target_type', 'target_id'], [
+                'user_id' => $core['users'][$actorKey],
+                'severity' => $severity,
+                'action' => $action,
+                'description' => $description,
+                'target_type' => Project::class,
+                'target_id' => $project->id,
+                'metadata' => json_encode(['seed' => 'project-demo'], JSON_THROW_ON_ERROR),
+                'archived' => $action === 'demo.restore.reviewed',
+                'created_at' => $now->subHours(4),
+                'updated_at' => $now->subHours(4),
+            ]);
+
+            $this->seedRows('fg_action_log_projects', ['action_log_id', 'project_id_snapshot', 'context'], [
+                'action_log_id' => $logId,
+                'project_id' => $project->id,
+                'project_id_snapshot' => $project->id,
+                'project_name_snapshot' => $project->name,
+                'context' => 'related',
+            ]);
+        }
     }
 }

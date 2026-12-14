@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -14,6 +13,10 @@ class CustomerSeeder extends Seeder
      */
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
         $now = now();
         
         $customers = [
@@ -179,50 +182,42 @@ class CustomerSeeder extends Seeder
         foreach ($customers as $entry) {
             $customerData = $entry['customer'];
             $slug = Str::slug($customerData['name']);
-            
-            DB::table('fg_customers')->updateOrInsert(
-                ['slug' => $slug],
-                [
-                    'name' => $customerData['name'],
+            $customerId = DB::table('fg_customers')->where('slug', $slug)->value('id');
+
+            if ($customerId === null) {
+                $customerId = DB::table('fg_customers')->insertGetId(array_replace($customerData, [
                     'slug' => $slug,
-                    'legal_name' => $customerData['legal_name'],
-                    'registration_number' => $customerData['registration_number'],
-                    'vat_number' => $customerData['vat_number'],
-                    'website' => $customerData['website'],
-                    'industry' => $customerData['industry'],
-                    'status' => $customerData['status'],
-                    'metadata' => json_encode($customerData['metadata']),
+                    'metadata' => json_encode($customerData['metadata'], JSON_THROW_ON_ERROR),
                     'created_at' => $now,
                     'updated_at' => $now,
-                ]
-            );
-            
-            $customer = DB::table('fg_customers')->where('slug', $slug)->first();
-            
-            DB::table('fg_customer_billing_profiles')->updateOrInsert(
-                ['customer_id' => $customer->id],
-                array_merge($entry['billing_profile'], [
-                    'customer_id' => $customer->id,
-                    'metadata' => json_encode($entry['billing_profile']['metadata']),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ])
-            );
-            
+                ]));
+            }
+
+            $profile = $entry['billing_profile'];
+            $this->seedRow('fg_customer_billing_profiles', ['customer_id' => $customerId], array_replace($profile, [
+                'metadata' => json_encode($profile['metadata'], JSON_THROW_ON_ERROR),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]));
+
             foreach ($entry['billing_contacts'] as $contact) {
-                DB::table('fg_customer_billing_contacts')->updateOrInsert(
-                    [
-                        'customer_id' => $customer->id,
-                        'email' => $contact['email'],
-                    ],
-                    array_merge($contact, [
-                        'customer_id' => $customer->id,
-                        'metadata' => json_encode($contact['metadata']),
+                $this->seedRow(
+                    'fg_customer_billing_contacts',
+                    ['customer_id' => $customerId, 'email' => $contact['email']],
+                    array_replace($contact, [
+                        'metadata' => json_encode($contact['metadata'], JSON_THROW_ON_ERROR),
                         'created_at' => $now,
                         'updated_at' => $now,
-                    ])
+                    ]),
                 );
             }
+        }
+    }
+
+    private function seedRow(string $table, array $identity, array $row): void
+    {
+        if (! DB::table($table)->where($identity)->exists()) {
+            DB::table($table)->insert($identity + $row);
         }
     }
 }
