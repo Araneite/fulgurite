@@ -7,14 +7,12 @@ use Illuminate\Support\Facades\Storage;
 
 class Utils
 {
-    public static function getCurrentGitBranch()
+    /**
+     * @author Kevin Ridgway
+     * @return string
+     */
+    public static function getCurrentGitBranch(): string
     {
-        /**
-        @filename: currentgitbranch.php
-        @usage: Include this file after the '<body>' tag in your project
-        @author Kevin Ridgway */
-        
-        
         try {
             $stringfromfile = Storage::disk('git')->get('HEAD');
             $firstLine = explode("\n", $stringfromfile)[0]; //get the string from the array
