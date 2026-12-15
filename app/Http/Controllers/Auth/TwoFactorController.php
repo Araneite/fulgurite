@@ -187,7 +187,7 @@ class TwoFactorController extends Controller
         }
         
         if (empty($this->twoFactorChallengeService->availableMethodValues($user))) {
-            $request->session()->put("confirm_identity.identity_confirmed_at", now()->timestamp);
+            $request->session()->put("auth.identity_confirmed_at", now()->timestamp);
             $request->session()->forget('confirm_identity');
             
             return back();
