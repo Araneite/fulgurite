@@ -19,6 +19,9 @@ class DatabaseSeeder extends Seeder
             ProjectDemoSeeder::class,
             AuditIdentityLinkSeeder::class,
             HostSeeder::class,
+            SshKeySeeder::class,
+            RepositorySeeder::class,
+            SecretReferenceSeeder::class
         ]);
     }
 }
