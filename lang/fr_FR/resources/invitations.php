@@ -13,6 +13,7 @@ return [
         'link_created'=> "Lien d'invitation généré.",
         'mail_sent'=> "Le mail a bien été envoyé à \":email\".",
         'accepted'=> "Invitation acceptée. Vous pouvez maintenant vous connecter.",
+        'missing'=> "Invitation introuvable.",
         
         // Errors
         'link_unavailable'=> "Le lien d'invitation n'existe pas.",

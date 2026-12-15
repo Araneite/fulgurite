@@ -19,5 +19,7 @@ return [
     "profile_viewed"=> "Vue du profil de l'utilisateur :user.",
     "profile_updated"=> "Profil de l'utilisateur :user modifié.",
     "profile_deleted"=> "Utilisateur supprimé par lui-même",
-    "cleared_data"=> "Données utilisateur supprimées par :deleted_by."
+    "cleared_data"=> "Données utilisateur supprimées par :deleted_by.",
+    'password_reset_link_sent' => 'Un lien de réinitialisation du mot de passe a été envoyé à :user.',
+    'two_factor_revoked' => 'Les méthodes de double authentification de :user ont été révoquées.',
 ];
