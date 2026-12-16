@@ -21,7 +21,10 @@ class DatabaseSeeder extends Seeder
             HostSeeder::class,
             SshKeySeeder::class,
             RepositorySeeder::class,
-            SecretReferenceSeeder::class
+            SecretReferenceSeeder::class,
+            JobSeeder::class,
+            BackupJobSeeder::class,
+            CopyJobSeeder::class,
         ]);
     }
 }
