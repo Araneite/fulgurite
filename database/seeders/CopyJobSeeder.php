@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\CopyJob;
+use App\Models\Job;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -17,6 +17,6 @@ class CopyJobSeeder extends Seeder
             return;
         }
         
-        CopyJob::factory()->count($count)->create();
+        Job::factory()->copy()->count($count)->create();
     }
 }

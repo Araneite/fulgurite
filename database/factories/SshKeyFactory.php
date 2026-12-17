@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\SecretReference;
+use App\Models\User;
 use App\Models\SshKey;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -30,9 +32,9 @@ class SshKeyFactory extends Factory
             'description'=> $this->faker->sentence(),
             'public_key'=> $publicKey,
             'checksum_public_key'=> hash('sha256', $publicKey),
-            'private_key_ref'=> $this->faker->numberBetween(1, 8),
+            'private_key_ref'=> SecretReference::factory(),
             'created_at'=> $this->faker->dateTimeBetween('-1 year', 'now'),
-            'created_by'=> $this->faker->numberBetween(1, 5),
+            'created_by'=> User::factory(),
         ];
     }
 }

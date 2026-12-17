@@ -4,8 +4,8 @@ namespace Database\Factories;
 
 use App\Enums\Job\JobScheduleFrequencyTypes;
 use App\Enums\Timezone;
+use App\Models\Project;
 use App\Models\JobSchedule;
-use DateTimeZone;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -23,7 +23,7 @@ class JobScheduleFactory extends Factory
         return [
             'frequency_type'=> JobScheduleFrequencyTypes::daily->value,
             'run_hours'=> ["03:10", "15:10"],
-            'project_id'=> $this->faker->numberBetween(1, 3),
+            'project_id'=> Project::factory(),
             'enabled'=> $this->faker->boolean(),
             'timezone'=> $this->faker->randomElement(Timezone::values()),
             'created_at'=> $this->faker->dateTimeBetween('-1 year', 'now'),

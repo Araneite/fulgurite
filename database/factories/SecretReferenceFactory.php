@@ -4,10 +4,8 @@ namespace Database\Factories;
 
 use App\Enums\Secret\SecretRefProvider;
 use App\Enums\Secret\SecretRefUsage;
-use App\Models\Host;
-use App\Models\Repository;
 use App\Models\SecretReference;
-use App\Models\SshKey;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -23,13 +21,13 @@ class SecretReferenceFactory extends Factory
     public function definition(): array
     {
         return [
-            'usage'=> $this->faker->randomElement(SecretRefUsage::class),
-            'provider'=> $this->faker->randomElement(SecretRefProvider::class),
-            'path_ref'=> $this->faker->randomElement(['development', 'production', 'testing']) . '/' . $this->faker->slug(2),
-            'owner_type'=> $this->faker->randomElement([SshKey::class, Repository::class, Host::class]),
-            'owner_id'=> $this->faker->numberBetween(1, 2),
+            'usage'=> SecretRefUsage::privateKey,
+            'provider'=> SecretRefProvider::local,
+            'path_ref'=> 'testing/' . $this->faker->uuid(),
+            'owner_type'=> User::class,
+            'owner_id'=> User::factory(),
             'created_at'=> $this->faker->dateTimeBetween('-1 years', 'now'),
-            'created_by'=> $this->faker->numberBetween(2, 4),
+            'created_by'=> fn (array $attributes) => $attributes['owner_id'],
         ];
     }
 }

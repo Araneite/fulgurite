@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Project;
+use App\Models\User;
 use App\Models\RetentionPolicy;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -26,10 +28,16 @@ class RetentionPolicyFactory extends Factory
             'keep_monthly'=> $this->faker->randomElement([3, 6, 9, 12]),
             'keep_yearly'=> $this->faker->numberBetween(1, 12),
             'prune'=> $this->faker->boolean(),
-            'is_active'=> $this->faker->boolean(),
-            'is_system'=> $this->faker->boolean(),
+            'is_active'=> true,
+            'is_system'=> false,
+            'project_id'=> Project::factory(),
             'created_at'=> $this->faker->dateTimeBetween('-1 year', 'now'),
-            'created_by'=> $this->faker->numberBetween(1, 4)
+            'created_by'=> User::factory()
         ];
+    }
+
+    public function system(): static
+    {
+        return $this->state(['is_system' => true, 'project_id' => null]);
     }
 }

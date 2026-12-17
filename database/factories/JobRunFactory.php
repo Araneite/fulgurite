@@ -4,8 +4,8 @@ namespace Database\Factories;
 
 use App\Enums\Job\JobRunStatus;
 use App\Enums\Job\JobRunTriggerTypes;
+use App\Models\Job;
 use App\Models\JobRun;
-use DateInterval;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,21 +20,40 @@ class JobRunFactory extends Factory
      */
     public function definition(): array
     {
-        $started_at = $this->faker->dateTimeBetween('now', '+1 week');
+        $startedAt = now()->subMinutes(10)->toImmutable();
+
         return [
-            'trigger_type'=> $this->faker->randomElement(JobRunTriggerTypes::values()),
-            'status'=> $this->faker->randomElement(JobRunStatus::values()),
-            'scheduled_for'=> $this->faker->dateTimeBetween('now', '+1 years'),
-            'started_at'=> $started_at,
-            'completed_at'=> $started_at->add(new DateInterval('PT5M')),
-            'attempts'=> $this->faker->numberBetween(0, 5),
-            'exit_code'=> $this->faker->numberBetween(0, 20),
-            'summary'=> $this->faker->sentence(),
-            'details_json'=> "{}",
-            'job_id'=> $this->faker->numberBetween(1, 3),
-            'created_at'=> $this->faker->dateTimeBetween('-1 years', 'now'),
-            //'schedule_id'=> $this->faker->numberBetween(1, 5),
-            'snapshot_id'=> $this->faker->uuid()
+            'trigger_type' => JobRunTriggerTypes::manual,
+            'status' => JobRunStatus::success,
+            'scheduled_for' => null,
+            'started_at' => $startedAt,
+            'completed_at' => $startedAt->addMinutes(5),
+            'attempts' => 1,
+            'exit_code' => 0,
+            'summary' => $this->faker->sentence(),
+            'details_json' => ['files_changed' => $this->faker->numberBetween(1, 100)],
+            'job_id' => Job::factory(),
+            'created_at' => $startedAt,
+            'snapshot_repo_id' => fn (array $attributes) => Job::query()->findOrFail($attributes['job_id'])->destination_repo_id,
+            'snapshot_id' => fn (array $attributes) => $attributes['snapshot_repo_id'] === null
+                ? null
+                : hash('sha256', $this->faker->uuid()),
         ];
+    }
+
+    public function pending(): static
+    {
+        return $this->state([
+            'status' => JobRunStatus::pending,
+            'started_at' => null,
+            'completed_at' => null,
+            'attempts' => 0,
+            'exit_code' => null,
+            'summary' => null,
+            'details_json' => null,
+            'created_at' => now(),
+            'snapshot_repo_id' => null,
+            'snapshot_id' => null,
+        ]);
     }
 }

@@ -3,6 +3,8 @@
 namespace Database\Factories;
 
 use App\Enums\Log\ActionLogSeverities;
+use App\Models\Project;
+use App\Models\User;
 use App\Models\Repository;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -27,9 +29,9 @@ class RepositoryFactory extends Factory
             'notifications_policies'=> [
                 'mail'=> $this->faker->randomElements(ActionLogSeverities::values(), $this->faker->numberBetween(0, 4))
             ],
-            'created_by'=> $this->faker->numberBetween(1, 5),
+            'created_by'=> User::factory(),
             'created_at'=> $this->faker->dateTimeBetween('-1 years', 'now'),
-            'project_id'=> $this->faker->numberBetween(1, 3),
+            'project_id'=> Project::factory(),
         ];
     }
 }

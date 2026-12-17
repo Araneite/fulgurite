@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,16 +16,11 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $this->call([
-            ProjectDemoSeeder::class,
-            AuditIdentityLinkSeeder::class,
-            HostSeeder::class,
-            SshKeySeeder::class,
-            RepositorySeeder::class,
-            SecretReferenceSeeder::class,
-            JobSeeder::class,
-            BackupJobSeeder::class,
-            CopyJobSeeder::class,
-        ]);
+        DB::transaction(function (): void {
+            $this->call([
+                ProjectDemoSeeder::class,
+                AuditIdentityLinkSeeder::class,
+            ]);
+        });
     }
 }

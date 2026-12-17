@@ -2,6 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Enums\Secret\SecretRefUsage;
+use App\Models\Project;
+use App\Models\SecretReference;
+use App\Models\SshKey;
+use App\Models\User;
 use App\Models\Host;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -26,10 +31,10 @@ class HostFactory extends Factory
             ]),
             'port'=> $this->faker->randomElement([22, 2222, 8022]),
             'user'=> $this->faker->randomElement(['root', 'admin', 'www-data', 'docker', 'user']),
-            'ssh_key_id'=> $this->faker->numberBetween(1, 2),
-            'sudo_pass_ref'=> $this->faker->numberBetween(1, 5),
-            'project_id'=> $this->faker->numberBetween(1, 3),
-            'created_by'=> $this->faker->numberBetween(1, 5),
+            'ssh_key_id'=> SshKey::factory(),
+            'sudo_pass_ref'=> SecretReference::factory()->state(['usage' => SecretRefUsage::sudoPassword]),
+            'project_id'=> Project::factory(),
+            'created_by'=> User::factory(),
             'created_at'=> $this->faker->dateTimeBetween('-1 years', 'now'),
         ];
     }
