@@ -5,7 +5,6 @@ namespace App\Exceptions;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 class AuthorizationException extends Exception
 {
@@ -39,6 +38,6 @@ class AuthorizationException extends Exception
             "code"=> $this->code,
             "message"=> $this->message,
             "errors"=> $this->errors
-        ]);
+        ], $this->code);
     }
 }
