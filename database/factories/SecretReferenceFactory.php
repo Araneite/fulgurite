@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Enums\Secrets\SecretRefProvider;
-use App\Enums\Secrets\SecretRefUsage;
+use App\Enums\Secret\SecretRefProvider;
+use App\Enums\Secret\SecretRefUsage;
 use App\Models\Host;
 use App\Models\Repository;
 use App\Models\SecretReference;

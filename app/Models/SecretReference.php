@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\Secrets\SecretRefProvider;
-use App\Enums\Secrets\SecretRefUsage;
+use App\Enums\Secret\SecretRefProvider;
+use App\Enums\Secret\SecretRefUsage;
 use Database\Factories\SecretReferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

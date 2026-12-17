@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Enums\Secrets;
+namespace App\Enums\Secret;
 
 enum SecretRefProvider: string
 {
