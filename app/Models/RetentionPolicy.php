@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Traits\TracksResourceChanges;
 use Database\Factories\RetentionPolicyFactory;
+use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,14 +14,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'name', 'description', 'keep_last',
     'keep_daily', 'keep_weekly', 'keep_monthly',
     'keep_yearly', 'prune', 'is_active', 'is_system', 
-    'created_at', 'updated_at', 'deleted_at', 
-    'created_by', 'updated_by', 'deleted_by', 
-    'project_id'
+    'project_id',
 ])]
 class RetentionPolicy extends Model
 {
     /** @use HasFactory<RetentionPolicyFactory> */
-    use HasFactory;
+    use HasFactory, TracksResourceChanges;
     
     protected $table = 'fg_retention_policies';
     
@@ -45,6 +45,23 @@ class RetentionPolicy extends Model
         ];
     }
     
+    protected static function booted(): void
+    {
+        static::saving(function (self $policy): void {
+            if ((bool) $policy->is_system !== ($policy->project_id === null)) {
+                throw new DomainException('System retention policies must be global and all other policies must belong to a project.');
+            }
+        });
+    }
+
+    public function isUsableByProject(int $projectId): bool
+    {
+        return !$this->trashed() && $this->is_active && (
+            ($this->is_system && $this->project_id === null)
+            || (!$this->is_system && $this->project_id === $projectId)
+        );
+    }
+
     public function project(): BelongsTo {
         return $this->belongsTo(Project::class, 'project_id');
     }

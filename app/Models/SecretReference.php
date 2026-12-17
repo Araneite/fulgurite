@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Secret\SecretRefProvider;
 use App\Enums\Secret\SecretRefUsage;
+use App\Traits\TracksResourceChanges;
 use Database\Factories\SecretReferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,13 +15,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 #[Fillable([
     'usage', 'provider', 'path_ref',
     'owner_type', 'owner_id',
-    'created_at', 'updated_at', 'deleted_at',
-    'created_by', 'updated_by', 'deleted_by',
 ])]
 class SecretReference extends Model
 {
     /** @use HasFactory<SecretReferenceFactory> */
-    use HasFactory;
+    use HasFactory, TracksResourceChanges;
     
     protected $table = 'fg_secret_refs';
     

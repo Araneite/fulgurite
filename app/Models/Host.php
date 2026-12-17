@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\TracksResourceChanges;
 use Database\Factories\HostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,15 +12,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'name', 'description', 'hostname', 'port',
-    'user', 'restore_managed_root', 'restore_origin_enabled',
+    'user', 'restore_allowed_paths', 'restore_origin_enabled',
     'ssh_key_id', 'sudo_pass_ref', 'project_id',
-    'created_at', 'updated_at', 'deleted_at',
-    'created_by', 'updated_by', 'deleted_by'
 ])]
 class Host extends Model
 {
     /** @use HasFactory<HostFactory> */
-    use HasFactory;
+    use HasFactory, TracksResourceChanges;
     
     protected $table = 'fg_hosts';
     
@@ -30,6 +29,8 @@ class Host extends Model
             'hostname'=> 'string',
             'port'=> 'integer',
             'user'=> 'string',
+            'restore_allowed_paths' => 'array',
+            'restore_origin_enabled' => 'boolean',
             'ssh_key_id'=> 'integer',
             'sudo_pass_ref'=> 'integer',
             'project_id'=> 'integer',
@@ -43,13 +44,18 @@ class Host extends Model
     }
     
     public function project(): BelongsTo {
-        return $this->belongsTo(Project::class. 'project_id');
+        return $this->belongsTo(Project::class, 'project_id');
     }
     
     public function sshKey(): BelongsTo {
-        return $this->belongsTo('fg_ssh_keys', 'ssh_key_id');
+        return $this->belongsTo(SshKey::class, 'ssh_key_id');
     }
     
+    public function sudoPasswordReference(): BelongsTo
+    {
+        return $this->belongsTo(SecretReference::class, 'sudo_pass_ref');
+    }
+
     // === Users stamps ===
     public function author(): BelongsTo {
         return $this->belongsTo(User::class, 'created_by');

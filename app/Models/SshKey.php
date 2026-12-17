@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\TracksResourceChanges;
 use Database\Factories\SshKeyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,15 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
-    'id', 'name', 'description',
+    'name', 'description',
     'public_key', 'checksum_public_key', 'private_key_ref',
-    'created_at', 'updated_at', 'deleted_at',
-    'created_by', 'updated_by', 'deleted_by',
 ])]
 class SshKey extends Model
 {
     /** @use HasFactory<SshKeyFactory> */
-    use HasFactory;
+    use HasFactory, TracksResourceChanges;
     
     protected $table = 'fg_ssh_keys';
     
@@ -27,7 +26,7 @@ class SshKey extends Model
             'description'=> 'string',
             'public_key'=> 'string',
             'checksum_public_key'=> 'string',
-            'private_key_ref'=> 'string',
+            'private_key_ref'=> 'integer',
             'created_at'=> 'datetime',
             'updated_at'=> 'datetime',
             'deleted_at'=> 'datetime',
@@ -37,18 +36,21 @@ class SshKey extends Model
         ];
     }
     
-    // TODO : secret reference function
+    public function privateKeyReference(): BelongsTo
+    {
+        return $this->belongsTo(SecretReference::class, 'private_key_ref');
+    }
     
     // === Users stamps ===
     public function author(): BelongsTo {
-        return $this->belongsTo(User::class, 'created_by');;
+        return $this->belongsTo(User::class, 'created_by');
     }
     
     public function updater(): BelongsTo {
-        return $this->belongsTo(User::class, 'updated_by');;
+        return $this->belongsTo(User::class, 'updated_by');
     }
     
     public function deleter(): BelongsTo {
-        return $this->belongsTo(User::class, 'deleted_by');;
+        return $this->belongsTo(User::class, 'deleted_by');
     }
 }

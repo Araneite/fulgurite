@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Job\JobRunStatus;
 use App\Enums\Job\JobRunTriggerTypes;
 use Database\Factories\JobRunFactory;
+use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +24,7 @@ class JobRun extends Model
     use HasFactory;
     
     protected $table = 'fg_job_runs';
-    public $timestamps = false;
+    public const UPDATED_AT = null;
     
     protected function casts(): array {
         return [
@@ -33,9 +34,9 @@ class JobRun extends Model
             'started_at'=> 'datetime',
             'completed_at'=> 'datetime',
             'attempts'=> 'integer',
-            'exit_code'=> 'string',
+            'exit_code'=> 'integer',
             'summary'=> 'string',
-            'details'=> 'json',
+            'details_json'=> 'array',
             'job_id'=> 'integer',
             'created_at'=> 'datetime',
             'schedule_id'=> 'integer',
@@ -44,15 +45,35 @@ class JobRun extends Model
         ];
     }
     
+    protected static function booted(): void
+    {
+        static::saving(function (self $run): void {
+            if ($run->schedule_id !== null && (!$run->exists || $run->isDirty(['schedule_id', 'job_id']))) {
+                $attached = $run->getConnection()->table('fg_job_schedule_jobs')
+                    ->where('schedule_id', $run->schedule_id)->where('job_id', $run->job_id)->exists();
+
+                if (!$attached) {
+                    throw new DomainException('The schedule must be attached to the job.');
+                }
+            }
+
+            if ($run->snapshot_repo_id !== null && (!$run->exists || $run->isDirty(['snapshot_repo_id', 'job_id']))) {
+                if ($run->job()->value('project_id') !== $run->snapshotRepo()->value('project_id')) {
+                    throw new DomainException('The snapshot repository must belong to the job project.');
+                }
+            }
+        });
+    }
+
     public function job(): BelongsTo {
-        return $this->belongsTo(Job::class, 'job_id');
+        return $this->belongsTo(Job::class, 'job_id')->withTrashed();
     }
     
     public function schedule(): BelongsTo {
-        // TODO: Relation when Schedule model is ready
+        return $this->belongsTo(JobSchedule::class, 'schedule_id')->withTrashed();
     }
     
     public function snapshotRepo(): BelongsTo {
-        // TODO: Relation when SnapshotRepo model is ready
+        return $this->belongsTo(Repository::class, 'snapshot_repo_id')->withTrashed();
     }
 }

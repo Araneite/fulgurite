@@ -3,7 +3,8 @@
 namespace App\Models;
 
 use App\Enums\Job\JobScheduleFrequencyTypes;
-use App\Services\Authorization\PermissionChecker;
+use InvalidArgumentException;
+use App\Traits\TracksResourceChanges;
 use Database\Factories\JobScheduleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,15 +14,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'frequency_type', 'run_days', 'run_hours',
-    'next_run_at', 'last_run_at', 'project_id',
-    'created_at', 'updated_at', 'deleted_at',
-    'created_by', 'updated_by', 'deleted_by',
-    'project_id', 'enabled', 'timezone', 'interval_minutes'
+    'next_run_at', 'last_run_at',
+    'project_id', 'enabled', 'timezone', 'interval_minutes',
 ])]
 class JobSchedule extends Model
 {
     /** @use HasFactory<JobScheduleFactory> */
-    use HasFactory;
+    use HasFactory, TracksResourceChanges;
     
     protected $table = 'fg_job_schedules';
     
@@ -49,10 +48,20 @@ class JobSchedule extends Model
         return $this->belongsTo(Project::class, 'project_id');
     }
     
-    public function job(): BelongsToMany {
-        return $this->belongsToMany(Job::class, 'fg_job_schedule_jobs', 'schedule_id', 'job_id');
+    public function jobs(): BelongsToMany {
+        return $this->belongsToMany(Job::class, 'fg_job_schedule_jobs', 'schedule_id', 'job_id')
+            ->withPivot('project_id');
     }
     
+    public function attachJob(Job $job): void
+    {
+        if (!$this->exists || !$job->exists || $job->project_id !== $this->project_id) {
+            throw new InvalidArgumentException('The schedule and job must belong to the same project.');
+        }
+
+        $this->jobs()->syncWithoutDetaching([$job->getKey() => ['project_id' => $this->project_id]]);
+    }
+
     // === Users stamps ===
     public function author(): BelongsTo {
         return $this->belongsTo(User::class, 'created_by');

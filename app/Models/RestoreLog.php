@@ -7,6 +7,7 @@ use App\Enums\Log\RestoreLogOverwritePolicy;
 use App\Enums\Log\RestoreLogStatus;
 use App\Enums\Log\RestoreLogTypes;
 use Database\Factories\RestoreLogFactory;
+use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'type', 'status', 'reason', 
     'snapshot_id', 'snapshot_host', 'snapshot_path',
     'target_path', 'destination_type', 
-    'requested_path', 'requested_path_json', 
+    'requested_path', 'requested_paths_json',
     'overwrite_policy', 'include_deleted', 'files_restored',
     'bytes_restored', 'exit_code', 'error_code', 'error_message', 
     'started_at', 'finished_at', 'repo_id', 'restored_by', 'host_id',
@@ -41,7 +42,7 @@ class RestoreLog extends Model
             'target_path'=> 'string',
             'destination_type'=> RestoreLogDestinationTypes::class,
             'requested_path'=> 'string',
-            'requested_path_json'=> 'array',
+            'requested_paths_json'=> 'array',
             'overwrite_policy'=> RestoreLogOverwritePolicy::class,
             'include_deleted'=> 'boolean',
             'files_restored'=> 'integer',
@@ -58,12 +59,21 @@ class RestoreLog extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $restore): void {
+            if ($restore->destination_type === RestoreLogDestinationTypes::remote && $restore->host_id === null) {
+                throw new DomainException('A remote restore requires a destination host.');
+            }
+        });
+    }
+
     public function repository(): BelongsTo {
-        return $this->belongsTo(Repository::class, 'repo_id');
+        return $this->belongsTo(Repository::class, 'repo_id')->withTrashed();
     }
     
     public function host(): BelongsTo {
-        return $this->belongsTo(Host::class, 'host_id');
+        return $this->belongsTo(Host::class, 'host_id')->withTrashed();
     }
     
     public function project(): BelongsTo {
