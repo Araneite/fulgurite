@@ -2,7 +2,7 @@
 
 namespace App\Policies;
 
-use App\Enums\ActionLog\ActionLogPermissions;
+use App\Enums\Log\ActionLogPermissions;
 use App\Models\Logs\ActionLog;
 use App\Models\User;
 use App\Services\Authorization\PermissionChecker;

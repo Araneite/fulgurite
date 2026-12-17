@@ -1,6 +1,6 @@
 <?php
 
-use App\Enums\ActionLog\ActionLogProjectRelationContext;
+use App\Enums\Log\ActionLogProjectRelationContext;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 

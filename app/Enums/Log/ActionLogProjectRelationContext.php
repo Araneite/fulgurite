@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Enums\ActionLog;
+namespace App\Enums\Log;
 
 enum ActionLogProjectRelationContext: string
 {
@@ -10,9 +10,9 @@ enum ActionLogProjectRelationContext: string
     
     public function labelKey(): string {
         return match($this) {
-            self::related => 'actionsLogs/projectRelationContext.related',
-            self::source => 'actionsLogs/projectRelationContext.source',
-            self::destination => 'actionsLogs/projectRelationContext.destination',
+            self::related => 'logs/action/projectRelationContext.related',
+            self::source => 'logs/action/projectRelationContext.source',
+            self::destination => 'logs/action/projectRelationContext.destination',
         };
     }
     

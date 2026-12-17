@@ -2,7 +2,7 @@
 
 namespace App\Models\Logs;
 
-use App\Enums\ActionLog\ActionLogPermissions;
+use App\Enums\Log\ActionLogPermissions;
 use App\Models\AuditIdentityLink;
 use App\Models\Project;
 use App\Models\User;

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Enums\ActionLog;
+namespace App\Enums\Log;
 
 enum ActionLogSeverities: string
 {
@@ -13,12 +13,12 @@ enum ActionLogSeverities: string
     
     public function labelKey(): string {
         return match ($this) {
-            self::info => 'actionsLogs/severities.info',
-            self::success => 'actionsLogs/severities.success',
-            self::failure => 'actionsLogs/severities.failure',
-            self::warning => 'actionsLogs/severities.warning',
-            self::error => 'actionsLogs/severities.error',
-            self::critical => 'actionsLogs/severities.critical',
+            self::info => 'logs/action/severities.info',
+            self::success => 'logs/action/severities.success',
+            self::failure => 'logs/action/severities.failure',
+            self::warning => 'logs/action/severities.warning',
+            self::error => 'logs/action/severities.error',
+            self::critical => 'logs/action/severities.critical',
         };
     }
     

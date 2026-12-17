@@ -2,7 +2,7 @@
 
 namespace Database\Factories\Logs;
 
-use App\Enums\ActionLog\ActionLogSeverities;
+use App\Enums\Log\ActionLogSeverities;
 use App\Models\Logs\ActionLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;

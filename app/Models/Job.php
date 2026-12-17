@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Enums\Jobs\JobJobableType;
+use App\Enums\Job\JobJobableType;
 use Database\Factories\JobFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;

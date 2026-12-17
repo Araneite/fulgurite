@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Enums\ActionLog;
+namespace App\Enums\Log;
 
 enum ActionLogPermissions: string
 {
@@ -14,12 +14,12 @@ enum ActionLogPermissions: string
     
     public function labelKey(): string {
         return match($this) {
-            self::list => 'actionLogs/permissions.list',
-            self::view => 'actionLogs/permissions.view',
-            self::archive => 'actionLogs/permissions.archive',
-            self::bulkArchive => 'actionLogs/permissions.bulk-archive',
-            self::delete => 'actionLogs/permissions.delete',
-            self::bulkDelete => 'actionLogs/permissions.bulk-delete',
+            self::list => 'logs/action/permissions.list',
+            self::view => 'logs/action/permissions.view',
+            self::archive => 'logs/action/permissions.archive',
+            self::bulkArchive => 'logs/action/permissions.bulk-archive',
+            self::delete => 'logs/action/permissions.delete',
+            self::bulkDelete => 'logs/action/permissions.bulk-delete',
         };
     }
     
