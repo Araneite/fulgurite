@@ -3,8 +3,8 @@
 
 namespace Tests\Feature;
 
-use App\Enums\ActionLog\ActionLogPermissions;
-use App\Enums\ActionLog\ActionLogProjectRelationContext as Context;
+use App\Enums\Log\ActionLogPermissions;
+use App\Enums\Log\ActionLogProjectRelationContext as Context;
 use App\Enums\Role\RoleScopes;
 use App\Jobs\ArchiveActionLogsJob;
 use App\Models\Logs\ActionLog;
