@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Events\ActionLogged;
-use App\Models\ActionLog;
+use App\Models\Logs\ActionLog;
 use App\Models\AuditIdentityLink;
 use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
