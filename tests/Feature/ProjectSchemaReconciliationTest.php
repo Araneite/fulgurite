@@ -185,9 +185,12 @@ class ProjectSchemaReconciliationTest extends TestCase
     public function test_demo_seed_can_be_run_twice_without_overwriting_local_changes(): void
     {
         config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
-        $this->migrate();
-
-        $this->seed(DatabaseSeeder::class);
+        $exitCode = Artisan::call('migrate:fresh', [
+            '--database' => self::CONNECTION,
+            '--seed' => true,
+            '--force' => true,
+        ]);
+        $this->assertSame(0, $exitCode, Artisan::output());
 
         $project = Project::query()->where('slug', 'demo-finance')->firstOrFail();
         $operator = User::query()->where('username', 'ops_manager')->firstOrFail();
@@ -195,7 +198,11 @@ class ProjectSchemaReconciliationTest extends TestCase
         $project->update(['description' => 'Edited in development']);
 
         $counts = [];
-        foreach (['fg_users', 'fg_projects', 'fg_jobs', 'fg_job_schedule_jobs', 'fg_restore_logs', 'fg_action_logs', 'fg_audit_identity_links'] as $table) {
+        foreach ([
+            'fg_users', 'fg_projects', 'fg_hosts', 'fg_repos', 'fg_ssh_host_trusts',
+            'fg_jobs', 'fg_backup_jobs', 'fg_copy_jobs', 'fg_job_schedules', 'fg_job_schedule_jobs',
+            'fg_job_runs', 'fg_restore_logs', 'fg_retention_policies', 'fg_action_logs', 'fg_audit_identity_links',
+        ] as $table) {
             $counts[$table] = DB::table($table)->count();
             $this->assertGreaterThan(0, $counts[$table]);
         }

@@ -3,7 +3,7 @@
 namespace App\Events;
 
 
-use App\Models\ActionLog;
+use App\Models\Logs\ActionLog;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PresenceChannel;
