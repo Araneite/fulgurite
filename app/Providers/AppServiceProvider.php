@@ -5,7 +5,10 @@ namespace App\Providers;
 use App\Events\ActionLogged;
 use App\Listeners\HandleActionLogged;
 use App\Listeners\UpdateLastLogin;
+use App\Models\BackupJob;
+use App\Models\CopyJob;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -30,6 +33,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Relation::morphMap([
+            'backup' => BackupJob::class,
+            'copy' => CopyJob::class,
+        ]);
+
         Passkeys::useUserModel(User::class);
         Passkeys::usePasskeyModel(Passkey::class);
         
