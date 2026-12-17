@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Enums\Jobs;
+namespace App\Enums\Job;
 
 enum JobJobableType: string
 {
-    case backup = BackupJob::class;
-    case copy = CopyJob::class;
+    case backup = 'backup';
+    case copy = 'copy';
     
     public function labelKey(): string {
         return match ($this) {

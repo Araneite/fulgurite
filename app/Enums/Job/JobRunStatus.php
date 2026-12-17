@@ -4,7 +4,7 @@ namespace App\Enums\Job;
 
 enum JobRunStatus: string
 {
-    case success = 'complete';
+    case success = 'success';
     case failed = 'failed';
     case pending = 'pending';
     case running = 'running';

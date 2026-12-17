@@ -6,11 +6,15 @@ enum SecretRefProvider: string
 {
     case infisical = 'infisical';
     case local = 'local';
+    case vault = 'vault';
+    case knownHosts = 'known_hosts';
     
     public function labelKey(): string {
         return match($this) {
             self::infisical => 'secrets/providers.infisical',
             self::local => 'secrets/providers.local',
+            self::vault => 'secrets/providers.vault',
+            self::knownHosts => 'secrets/providers.known_hosts',
         };
     }
     

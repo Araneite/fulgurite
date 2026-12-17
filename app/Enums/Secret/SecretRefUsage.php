@@ -27,8 +27,8 @@ enum SecretRefUsage: string
     public static function options(): array {
         return array_map(
             fn (self $usage)=> [
-                'label'=> $usage->labelKey(),
-                'value'=> $usage->label(),
+                'label'=> $usage->label(),
+                'value'=> $usage->value,
             ],
             self::cases()
         );
