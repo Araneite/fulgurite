@@ -27,7 +27,7 @@ enum ActionLogProjectRelationContext: string
     public static function options(): array {
         return array_map(
             fn (self $context)=> [
-                'label'=> $context->labelKey(),
+                'label'=> $context->label(),
                 'value'=> $context->value
             ],
             self::cases()

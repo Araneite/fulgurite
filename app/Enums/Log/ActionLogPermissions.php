@@ -34,7 +34,7 @@ enum ActionLogPermissions: string
     public static function options(): array {
         return array_map(
             fn (self $permission)=> [
-                'label'=> $permission->labelKey(),
+                'label'=> $permission->label(),
                 'value'=> $permission->value,
             ], 
             self::cases()

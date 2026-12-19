@@ -33,7 +33,7 @@ enum ActionLogSeverities: string
     public static function options(): array {
         return array_map(
             fn (self $severity) => [
-                'label'=> $severity->labelKey(),
+                'label'=> $severity->label(),
                 'value'=> $severity->value
             ],
             self::cases()
