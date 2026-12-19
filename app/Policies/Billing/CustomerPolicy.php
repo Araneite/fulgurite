@@ -28,7 +28,7 @@ class CustomerPolicy
         $allowedProjectIds = $this->permissions->authorizedProjectIds($user, $permission);
         
         return $customer->projects()
-            ->whereIn('fg_project_id', $allowedProjectIds)
+            ->whereKey($allowedProjectIds)
             ->exists();
     }
     
