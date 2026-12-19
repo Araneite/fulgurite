@@ -1,34 +1,26 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Policies;
 
-use App\Enums\Role\RoleScopes;
 use App\Models\Project;
-use App\Models\Role;
 use App\Models\User;
-use App\Policies\UserPolicy;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\TestCase;
+use Illuminate\Support\Facades\Gate;
+use Tests\Support\ResourcePolicyTestCase;
 
-class UserPolicyTest extends TestCase
+class UserPolicyTest extends ResourcePolicyTestCase
 {
-    use RefreshDatabase;
-    
-    private UserPolicy $policy;
-    
-    protected function setUp(): void {
-        parent::setUp();
-        
-        $this->policy = app(UserPolicy::class);
-    }
-    
+    protected const GLOBAL_LIST_ARGUMENTS = [User::class];
+    protected const SCOPED_LIST = false;
+    protected const PROJECT_ROLE_CAN_LIST_GLOBALLY = false;
+    protected const SYSTEM_ONLY = ['create'];
+
     public function test_system_role_can_view_any_user(): void {
         $actor = User::factory()->create();
         
         $this->attachSystemRole($actor, ['users:list'], 10);
         
-        $this->assertTrue($this->policy->viewAny($actor));
+        $this->assertTrue(Gate::forUser($actor)->allows('viewAny', User::class));
     }
     
     public function test_project_role_cannot_view_global_list_before_query_scoping(): void {
@@ -37,7 +29,7 @@ class UserPolicyTest extends TestCase
         
         $this->attachProjectRole($actor, $project, ['users:list'], 10);
         
-        $this->assertFalse($this->policy->viewAny($actor));
+        $this->assertFalse(Gate::forUser($actor)->allows('viewAny', User::class));
     }
     
     public function test_project_role_can_view_user_from_same_project(): void {
@@ -48,7 +40,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $project, ['users:view'], 10);
         $this->attachProjectRole($target, $project, [], 20);
         
-        $this->assertTrue($this->policy->view($actor, $target, $project));
+        $this->assertTrue(Gate::forUser($actor)->allows('view', [$target, $project]));
     }
     
     public function test_project_role_cannot_view_user_from_another_project(): void {
@@ -61,7 +53,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $projectA, ['users:view'], 10);
         $this->attachProjectRole($target, $projectB, ['users:view'], 20);
         
-        $this->assertFalse($this->policy->view($actor, $target, $projectA));
+        $this->assertFalse(Gate::forUser($actor)->allows('view', [$target, $projectA]));
     }
     
     public function test_view_does_not_require_hierarchy(): void {
@@ -72,7 +64,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $project, ['users:view'], 20);
         $this->attachProjectRole($target, $project, ['users:view'], 10);
         
-        $this->assertTrue($this->policy->view($actor, $target, $project));
+        $this->assertTrue(Gate::forUser($actor)->allows('view', [$target, $project]));
     }
 
     public function test_view_sensitive_requires_its_own_permission(): void {
@@ -84,7 +76,7 @@ class UserPolicyTest extends TestCase
 
         $this->attachProjectRole($target, $project, [], 20);
 
-        $this->assertFalse($this->policy->viewSensitive($actor, $target, $project),
+        $this->assertFalse(Gate::forUser($actor)->allows('viewSensitive', [$target, $project]),
         );
     }
 
@@ -99,7 +91,7 @@ class UserPolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->create($actor),
+            Gate::forUser($actor)->allows('create', User::class),
         );
     }
 
@@ -116,7 +108,7 @@ class UserPolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->create($actor),
+            Gate::forUser($actor)->allows('create', User::class),
         );
     }
     
@@ -129,7 +121,7 @@ class UserPolicyTest extends TestCase
         
         $this->attachSystemRole($target, [], 20);
         
-        $this->assertTrue($this->policy->{$ability}($actor, $target));
+        $this->assertTrue(Gate::forUser($actor)->allows($ability, $target));
     }
     
     #[DataProvider('managedAbilities')]
@@ -140,7 +132,7 @@ class UserPolicyTest extends TestCase
         $this->attachSystemRole($actor, [], 10);
         $this->attachSystemRole($target, [], 20);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $target));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $target));
     }
     
     #[DataProvider('managedAbilities')]
@@ -151,7 +143,7 @@ class UserPolicyTest extends TestCase
         $this->attachSystemRole($actor, [$permission], 10);
         $this->attachSystemRole($target, [$permission], 10);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $target));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $target));
     }
     
     #[DataProvider('managedAbilities')]
@@ -162,7 +154,7 @@ class UserPolicyTest extends TestCase
         $this->attachSystemRole($actor, [$permission], 20);
         $this->attachSystemRole($target, [], 10);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $target));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $target));
     }
     
     #[DataProvider('managedAbilities')]
@@ -174,7 +166,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $project, [$permission], 10);
         $this->attachProjectRole($target, $project, [], 20);
         
-        $this->assertTrue($this->policy->{$ability}($actor, $target, $project));
+        $this->assertTrue(Gate::forUser($actor)->allows($ability, [$target, $project]));
     }
     
     #[DataProvider('managedAbilities')]
@@ -186,7 +178,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $project, [$permission], 10);
         $this->attachProjectRole($target, $project, [], 20);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $target));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $target));
     }
     
     #[DataProvider('managedAbilities')]
@@ -200,7 +192,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $projectA, [$permission], 10);
         $this->attachProjectRole($actor, $projectB, [], 20);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $target, $projectA));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, [$target, $projectA]));
     }
     
     #[DataProvider('managedAbilities')]
@@ -212,7 +204,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $project, [$permission], 10);
         $this->attachProjectRole($target, $project, [], 10);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $target, $project));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, [$target, $project]));
     }
     
     public function test_wildcard_can_authorize_update(): void {
@@ -223,7 +215,7 @@ class UserPolicyTest extends TestCase
         $this->attachProjectRole($actor, $project, ['users:*'], 10);
         $this->attachProjectrole($target, $project, [], 20);
         
-        $this->assertTrue($this->policy->update($actor, $target, $project));
+        $this->assertTrue(Gate::forUser($actor)->allows('update', [$target, $project]));
     }
     
     public function test_user_cannot_manage_itself_at_same_level(): void {
@@ -232,7 +224,7 @@ class UserPolicyTest extends TestCase
         
         $this->attachProjectRole($actor, $project, ['users:update'], 10);
         
-        $this->assertFalse($this->policy->update($actor, $actor, $project));
+        $this->assertFalse(Gate::forUser($actor)->allows('update', [$actor, $project]));
     }
     
     public static function managedAbilities(): array {
@@ -244,44 +236,31 @@ class UserPolicyTest extends TestCase
             'force delete'=> ['forceDelete', 'users:force-delete'],
         ];
     }
-    
-    private function attachSystemRole(User $user, array $permissions, int $level): Role {
-        return  $this->attachRole(
-            user: $user,
-            scope:  RoleScopes::System,
-            project: null,
-            permissions: $permissions,
-            level: $level
-        );
-    }
-    
-    private function attachProjectRole(User $user, Project $project, array $permissions, int $level): Role {
-        return $this->attachRole(
-            user: $user,
-            scope: RoleScopes::Project,
-            project: $project,
-            permissions: $permissions,
-            level: $level
-        );
-    }
-    
-    private function attachRole(User $user, RoleScopes $scope, ?Project $project, array $permissions, int $level): Role {
-        $role = Role::factory()->create([
-            'scope'=> $scope,
-            'project_id'=> $project?->getKey(),
-            'permissions'=> $permissions,
-            'level'=> $level
-        ]);
-        
-        $user->roles()->attach($role);
-        $user->unsetRelation('roles');
 
-        return $role;
+    public static function abilities(): array
+    {
+        return [
+            'viewAny' => ['viewAny', 'users:list', ['users:view']],
+            'view' => ['view', 'users:view', ['users:list']],
+            'viewSensitive' => ['viewSensitive', 'users:view-sensitive', ['users:view']],
+            'create' => ['create', 'users:create', ['users:view']],
+            'update' => ['update', 'users:update', ['users:view']],
+            'manage' => ['manage', 'users:manage', ['users:view']],
+            'delete' => ['delete', 'users:delete', ['users:view']],
+            'restore' => ['restore', 'users:restore', ['users:view']],
+            'forceDelete' => ['forceDelete', 'users:force-delete', ['users:view']],
+        ];
     }
-    
-    private function createProject(): Project {
-        return Project::factory()->create([
-            'deleted_at' => null,
-        ]);
+
+    protected function arguments(string $ability, Project $project): array
+    {
+        if ($ability === 'create') {
+            return [User::class];
+        }
+
+        $target = User::factory()->create();
+        $this->attachProjectRole($target, $project, [], level: 30);
+
+        return [$target, $project];
     }
 }

@@ -1,29 +1,20 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Policies;
 
-use App\Enums\Role\RoleScopes;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
-use App\Policies\RolePolicy;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\TestCase;
+use Tests\Support\ResourcePolicyTestCase;
 
-class RolePolicyTest extends TestCase
+class RolePolicyTest extends ResourcePolicyTestCase
 {
-    use RefreshDatabase;
-    
-    private RolePolicy $policy;
-    
-    protected function setUp(): void {
-        parent::setUp();
-        
-        $this->policy = app(RolePolicy::class);
-    }
-    
+    protected const GLOBAL_LIST_ARGUMENTS = [Role::class];
+    protected const PROJECT_ROLE_CAN_LIST_GLOBALLY = false;
+    protected const SYSTEM_ONLY = [];
+
     public function test_system_role_can_view_global_role_list(): void {
         $actor = User::factory()->create();
         
@@ -33,7 +24,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertTrue($this->policy->viewAny($actor));
+        $this->assertTrue(Gate::forUser($actor)->allows('viewAny', Role::class));
     }
     
     public function test_project_role_cannot_view_global_role_list(): void {
@@ -47,7 +38,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertFalse($this->policy->viewAny($actor));
+        $this->assertFalse(Gate::forUser($actor)->allows('viewAny', Role::class));
     }
     
     public function test_project_role_can_view_role_list_for_its_project(): void {
@@ -61,7 +52,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertTrue($this->policy->viewAny($actor, $project));
+        $this->assertTrue(Gate::forUser($actor)->allows('viewAny', [Role::class, $project]));
     }
     
     public function test_project_role_cannot_view_role_list_for_another_project(): void {
@@ -77,7 +68,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertFalse($this->policy->viewAny($actor, $projectB));
+        $this->assertFalse(Gate::forUser($actor)->allows('viewAny', [Role::class, $projectB]));
     }
     
     public function test_actor_can_view_role_in_authorized_project(): void {
@@ -96,7 +87,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertTrue($this->policy->view($actor, $targetRole));
+        $this->assertTrue(Gate::forUser($actor)->allows('view', $targetRole));
     }
     
     public function test_actor_cannot_view_role_from_unauthorized_project(): void {
@@ -117,7 +108,7 @@ class RolePolicyTest extends TestCase
             level: 20
         );
         
-        $this->assertFalse($this->policy->view($actor, $targetRole));
+        $this->assertFalse(Gate::forUser($actor)->allows('view', $targetRole));
     }
     
     public function test_system_view_permission_can_view_system_role(): void {
@@ -131,7 +122,7 @@ class RolePolicyTest extends TestCase
         
         $targetRole = $this->createSystemRole(level: 10);
         
-        $this->assertTrue($this->policy->view($actor, $targetRole));
+        $this->assertTrue(Gate::forUser($actor)->allows('view', $targetRole));
     }
     
     public function test_project_permission_cannot_view_system_role(): void {
@@ -147,7 +138,7 @@ class RolePolicyTest extends TestCase
         
         $targetRole = $this->createSystemRole(level: 20);
         
-        $this->assertFalse($this->policy->view($actor, $targetRole));
+        $this->assertFalse(Gate::forUser($actor)->allows('view', $targetRole));
     }
     
     public function test_project_permission_can_create_role_in_its_project(): void {
@@ -161,7 +152,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertTrue($this->policy->create($actor, $project));
+        $this->assertTrue(Gate::forUser($actor)->allows('create', [Role::class, $project]));
     }
     
     public function test_project_permission_cannot_create_role_in_another_project(): void {
@@ -177,7 +168,7 @@ class RolePolicyTest extends TestCase
             level: 10
         );
         
-        $this->assertFalse($this->policy->create($actor, $projectB));
+        $this->assertFalse(Gate::forUser($actor)->allows('create', [Role::class, $projectB]));
     }
     
     #[DataProvider('managedAbilities')]
@@ -192,7 +183,7 @@ class RolePolicyTest extends TestCase
         
         $targetRole = $this->createSystemRole(level: 20);
         
-        $this->assertTrue($this->policy->{$ability}($actor, $targetRole));
+        $this->assertTrue(Gate::forUser($actor)->allows($ability, $targetRole));
     }
     
     #[DataProvider('managedAbilities')]
@@ -207,7 +198,7 @@ class RolePolicyTest extends TestCase
         
         $targetRole = $this->createSystemRole(level: 10);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRole));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRole));
     }
 
     #[DataProvider('managedAbilities')]
@@ -222,7 +213,7 @@ class RolePolicyTest extends TestCase
         
         $targetRole = $this->createSystemRole(level: 10);
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRole));
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRole));
     }
 
     #[DataProvider('managedAbilities')]
@@ -246,10 +237,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
 
@@ -274,10 +262,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
 
@@ -302,10 +287,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
 
@@ -332,10 +314,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
     
@@ -352,7 +331,7 @@ class RolePolicyTest extends TestCase
             permissions: [$permission],
             level: 10,
         );
-        $this->assertTrue($this->policy->{$ability}($actor, $targetRole), 'A system role cannot lock and unlock a lower role globally');
+        $this->assertTrue(Gate::forUser($actor)->allows($ability, $targetRole), 'A system role cannot lock and unlock a lower role globally');
     }
     
     #[DataProvider('lockAbilities')]
@@ -366,7 +345,7 @@ class RolePolicyTest extends TestCase
             level: 50,
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRole), 'A system role can lock and unlock a higher role globally');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRole), 'A system role can lock and unlock a higher role globally');
         
         $this->attachSystemRole(
             user: $actor,
@@ -374,7 +353,7 @@ class RolePolicyTest extends TestCase
             level: 30,
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRole), 'A system role can lock and unlock a same level role globally');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRole), 'A system role can lock and unlock a same level role globally');
     }
     
     #[DataProvider('lockAbilities')]
@@ -393,7 +372,7 @@ class RolePolicyTest extends TestCase
             level: 10,
         );
         
-        $this->assertTrue($this->policy->{$ability}($actor, $targetRole), 'A project role cannot lock and unlock a lower role in the same project');
+        $this->assertTrue(Gate::forUser($actor)->allows($ability, $targetRole), 'A project role cannot lock and unlock a lower role in the same project');
     }
     
     
@@ -413,7 +392,7 @@ class RolePolicyTest extends TestCase
             level:  50
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRole), 'A project role can lock and unlock a same/higher level role in same project');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRole), 'A project role can lock and unlock a same/higher level role in same project');
     }
     
     #[DataProvider('lockAbilities')]
@@ -435,7 +414,7 @@ class RolePolicyTest extends TestCase
             level: 10,
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A project role can lock and unlock a lower role in another project');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRoleA), 'A project role can lock and unlock a lower role in another project');
         
         $this->attachProjectRole(
             user: $actor,
@@ -444,7 +423,7 @@ class RolePolicyTest extends TestCase
             level: 30,
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A project role can lock and unlock a same level role in another project');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRoleA), 'A project role can lock and unlock a same level role in another project');
         
         $this->attachProjectRole(
             user: $actor,
@@ -453,7 +432,7 @@ class RolePolicyTest extends TestCase
             level: 50,
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $targetRoleA), 'A role in another project does not change the hierarchy of the target project');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $targetRoleA), 'A role in another project does not change the hierarchy of the target project');
     }
     
     #[DataProvider('lockAbilities')]
@@ -473,8 +452,8 @@ class RolePolicyTest extends TestCase
             level: 10,
         );
         
-        $this->assertFalse($this->policy->{$ability}($actor, $roleA), 'A system role can lock and unlock one of user role globally');
-        $this->assertFalse($this->policy->{$ability}($actor, $roleB), 'A system role can lock and unlock one of user role globally');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $roleA), 'A system role can lock and unlock one of user role globally');
+        $this->assertFalse(Gate::forUser($actor)->allows($ability, $roleB), 'A system role can lock and unlock one of user role globally');
     }
 
     #[DataProvider('managedAbilities')]
@@ -498,10 +477,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
 
@@ -526,10 +502,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
 
@@ -550,7 +523,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->update($actor, $targetRole),
+            Gate::forUser($actor)->allows('update', $targetRole),
         );
     }
 
@@ -573,10 +546,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->{$ability}(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows($ability, $targetRole),
         );
     }
 
@@ -596,7 +566,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->assign($actor, $targetRole),
+            Gate::forUser($actor)->allows('assign', $targetRole),
         );
     }
 
@@ -618,10 +588,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->assign(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows('assign', $targetRole),
         );
     }
 
@@ -643,10 +610,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->assign(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows('assign', $targetRole),
         );
     }
 
@@ -668,10 +632,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->assign(
-                $actor,
-                $targetRole,
-            ),
+            Gate::forUser($actor)->allows('assign', $targetRole),
         );
     }
     
@@ -701,11 +662,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -728,11 +685,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -750,11 +703,7 @@ class RolePolicyTest extends TestCase
         $targetRole = $this->createSystemRole(level: 20);
 
         $this->assertTrue(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -784,11 +733,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -818,11 +763,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -844,11 +785,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $actor,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $actor]),
         );
     }
 
@@ -873,11 +810,7 @@ class RolePolicyTest extends TestCase
         $this->attachRole($subject, $targetRole);
 
         $this->assertFalse(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -902,11 +835,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -926,11 +855,7 @@ class RolePolicyTest extends TestCase
         $targetRole = $this->createSystemRole(level: 20);
 
         $this->assertFalse(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -953,11 +878,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->grant(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('grant', [$targetRole, $subject]),
         );
     }
 
@@ -982,11 +903,7 @@ class RolePolicyTest extends TestCase
         $this->attachRole($subject, $targetRole);
 
         $this->assertTrue(
-            $this->policy->revoke(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$targetRole, $subject]),
         );
     }
 
@@ -1018,11 +935,7 @@ class RolePolicyTest extends TestCase
         $this->attachRole($subject, $targetRole);
 
         $this->assertFalse(
-            $this->policy->revoke(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$targetRole, $subject]),
         );
     }
 
@@ -1047,11 +960,7 @@ class RolePolicyTest extends TestCase
         $this->attachRole($subject, $targetRole);
 
         $this->assertFalse(
-            $this->policy->revoke(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$targetRole, $subject]),
         );
     }
 
@@ -1068,11 +977,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->revoke(
-                $actor,
-                $actorRole,
-                $actor,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$actorRole, $actor]),
         );
     }
 
@@ -1095,11 +1000,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertFalse(
-            $this->policy->revoke(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$targetRole, $subject]),
         );
     }
 
@@ -1126,11 +1027,7 @@ class RolePolicyTest extends TestCase
         $this->attachRole($subject, $targetRole);
 
         $this->assertFalse(
-            $this->policy->revoke(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$targetRole, $subject]),
         );
     }
 
@@ -1155,11 +1052,7 @@ class RolePolicyTest extends TestCase
         $this->attachRole($subject, $targetRole);
 
         $this->assertTrue(
-            $this->policy->revoke(
-                $actor,
-                $targetRole,
-                $subject,
-            ),
+            Gate::forUser($actor)->allows('revoke', [$targetRole, $subject]),
         );
     }
 
@@ -1188,7 +1081,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->update($actor, $targetRole),
+            Gate::forUser($actor)->allows('update', $targetRole),
         );
     }
 
@@ -1216,7 +1109,7 @@ class RolePolicyTest extends TestCase
         );
 
         $this->assertTrue(
-            $this->policy->update($actor, $targetRole),
+            Gate::forUser($actor)->allows('update', $targetRole),
         );
     }
 
@@ -1327,79 +1220,41 @@ class RolePolicyTest extends TestCase
         ];
     }
 
-    private function attachSystemRole(
-        User $user,
-        array $permissions,
-        int $level,
-    ): Role {
-        $role = $this->createSystemRole(
-            level: $level,
-            permissions: $permissions,
-        );
-
-        $this->attachRole($user, $role);
-
-        return $role;
-    }
-
-    private function attachProjectRole(
-        User $user,
-        Project $project,
-        array $permissions,
-        int $level,
-    ): Role {
-        $role = $this->createProjectRole(
-            project: $project,
-            level: $level,
-            permissions: $permissions,
-        );
-
-        $this->attachRole($user, $role);
-
-        return $role;
-    }
-
-    private function attachRole(
-        User $user,
-        Role $role,
-    ): void {
-        $user->roles()->attach($role);
-        $user->unsetRelation('roles');
-    }
-
-    private function createSystemRole(
-        int $level,
-        array $permissions = [],
-        bool $locked = false,
-    ): Role {
-        return Role::factory()->create([
-            'scope' => RoleScopes::System,
-            'project_id' => null,
-            'permissions' => $permissions,
-            'level' => $level,
-            'locked' => $locked,
-        ]);
-    }
-
-    private function createProjectRole(
-        Project $project,
-        int $level,
-        array $permissions = [],
-        bool $locked = false,
-    ): Role {
-        return Role::factory()->create([
-            'scope' => RoleScopes::Project,
-            'project_id' => $project->getKey(),
-            'permissions' => $permissions,
-            'level' => $level,
-            'locked' => $locked,
-        ]);
-    }
-
-    private function createProject(): Project
+    public static function abilities(): array
     {
-        return Project::factory()->create([
-            'deleted_at' => null,
-        ]);
+        return [
+            'viewAny' => ['viewAny', 'roles:list', ['roles:view']],
+            'view' => ['view', 'roles:view', ['roles:list']],
+            'create' => ['create', 'roles:create', ['roles:view']],
+            'update' => ['update', 'roles:update', ['roles:view']],
+            'lock' => ['lock', 'roles:lock', ['roles:view']],
+            'unlock' => ['unlock', 'roles:unlock', ['roles:view']],
+            'manage' => ['manage', 'roles:manage', ['roles:view']],
+            'assign' => ['assign', 'roles:grant', ['roles:view']],
+            'grant' => ['grant', 'roles:grant', ['roles:view']],
+            'revoke' => ['revoke', 'roles:revoke', ['roles:view']],
+            'delete' => ['delete', 'roles:delete', ['roles:view']],
+            'restore' => ['restore', 'roles:restore', ['roles:view']],
+            'forceDelete' => ['forceDelete', 'roles:force-delete', ['roles:view']],
+        ];
+    }
+
+    protected function arguments(string $ability, Project $project): array
+    {
+        if (in_array($ability, ['viewAny', 'create'], true)) {
+            return [Role::class, $project];
+        }
+
+        $role = $this->createProjectRole($project, level: 30);
+        if (!in_array($ability, ['grant', 'revoke'], true)) {
+            return [$role];
+        }
+
+        $subject = User::factory()->create();
+        if ($ability === 'revoke') {
+            $this->attachRole($subject, $role);
+        }
+
+        return [$role, $subject];
     }
 }
