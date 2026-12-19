@@ -23,6 +23,7 @@ class JobSchedule extends Model
     use HasFactory, TracksResourceChanges;
     
     protected $table = 'fg_job_schedules';
+    protected $attributes = ['enabled' => false];
     
     protected function casts(): array {
         return [
@@ -53,6 +54,16 @@ class JobSchedule extends Model
             ->withPivot('project_id');
     }
     
+    public function enabledJobsForExecution(): BelongsToMany
+    {
+        return $this->jobs()
+            ->where('fg_jobs.enabled', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('fg_job_schedules')
+                ->whereColumn('fg_job_schedules.id', 'fg_job_schedule_jobs.schedule_id')
+                ->where('fg_job_schedules.enabled', true)
+                ->whereNull('fg_job_schedules.deleted_at'));
+    }
+
     public function attachJob(Job $job): void
     {
         if (!$this->exists || !$job->exists || $job->project_id !== $this->project_id) {

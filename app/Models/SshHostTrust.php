@@ -29,6 +29,11 @@ class SshHostTrust extends Model
                 throw new DomainException('Record a new SSH trust entry when the project or endpoint changes.');
             }
 
+            if ($trust->exists && $trust->status === 'rejected' && $trust->isDirty(['detected_key_type', 'detected_fingerprint'])) {
+                $trust->status = 'pending';
+                $trust->rejected_at = null;
+            }
+
             if ($trust->exists && $trust->isDirty(['detected_key_type', 'detected_fingerprint'])
                 && $trust->status === 'approved'
                 && ($trust->approved_key_type !== $trust->detected_key_type
@@ -89,11 +94,7 @@ class SshHostTrust extends Model
     public function approveDetectedFingerprint(User $approver, string $keyType, string $fingerprint): void
     {
         $this->getConnection()->transaction(function () use ($approver, $keyType, $fingerprint): void {
-            $trust = $this->newModelQuery()->lockForUpdate()->findOrFail($this->getKey());
-
-            if ($trust->detected_key_type !== $keyType || !hash_equals($trust->detected_fingerprint, $fingerprint)) {
-                throw new DomainException('The detected SSH key changed before approval.');
-            }
+            $trust = $this->lockPendingDetection($keyType, $fingerprint);
 
             $trust->forceFill([
                 'status' => 'approved',
@@ -107,6 +108,27 @@ class SshHostTrust extends Model
         });
 
         $this->refresh();
+    }
+
+    public function rejectDetectedFingerprint(string $keyType, string $fingerprint): void
+    {
+        $this->getConnection()->transaction(function () use ($keyType, $fingerprint): void {
+            $trust = $this->lockPendingDetection($keyType, $fingerprint);
+            $trust->forceFill(['status' => 'rejected', 'rejected_at' => now()])->save();
+        });
+
+        $this->refresh();
+    }
+
+    private function lockPendingDetection(string $keyType, string $fingerprint): self
+    {
+        $trust = $this->newModelQuery()->lockForUpdate()->findOrFail($this->getKey());
+        if ($trust->status !== 'pending' || $trust->detected_key_type !== $keyType
+            || $trust->detected_fingerprint === null || !hash_equals($trust->detected_fingerprint, $fingerprint)) {
+            throw new DomainException('The SSH detection changed or is no longer pending.');
+        }
+
+        return $trust;
     }
 
     public function approver(): BelongsTo {
